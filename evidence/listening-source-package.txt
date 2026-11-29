@@ -1,0 +1,3 @@
+/Users/mac/Documents/Vision Native/vision-native-apk/dist/vision-native-source.zip
+1351966 bytes
+SHA256 e676b4a78d3e10c9bda7ca9a87ab24a60fcafc2a0421fad2d559b53c88e1516e

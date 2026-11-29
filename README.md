@@ -1,6 +1,6 @@
 # Vision Native — personal direct OpenAI build
 
-Native Kotlin Android app for Rokid Glasses, application ID `com.visionnative.glasses`. Current release: **0.4.0, versionCode 7**. Camera2 capture, internal photo sessions, retake/delete, NavigationGate and SWIPE FILTER are preserved. Daily analysis goes directly to `https://api.openai.com/v1/responses`. No custom backend, tunnel or running Mac is required.
+Native Kotlin Android app for Rokid Glasses, application ID `com.visionnative.glasses`. Current release: **0.5.0, versionCode 8**. Camera2 capture, internal photo sessions, retake/delete, NavigationGate and SWIPE FILTER are preserved. Daily analysis goes directly to `https://api.openai.com/v1/responses`. No custom backend, tunnel or running Mac is required.
 
 The user confirmed native connectivity on real RG-glasses: Android API 32, Wi-Fi, validated internet, DNS/TLS successful, HTTP 401 without credentials in 872ms. **Authenticated Responses, USB provisioning and Capture → Analyze → Answer still require physical-device verification with a fresh key.** Automated tests use fixtures and do not establish live AI success.
 
@@ -56,6 +56,16 @@ The task prompt follows visible questions/rubrics, required working, language, u
 
 Settings also retains **Network Test — No Key**, the separate unauthenticated DNS/TLS/HTTP probe. Its expected 401 is connectivity evidence, not an authenticated AI result.
 
+## English Listening (0.5.0)
+
+Open **Main Menu → SUBJECTS → ENGLISH → LISTENING**. There is no new main-menu Listening item. English photo practice retains the previous native/general-task behavior.
+
+Start/stop an attended recording explicitly; one continuous AudioRecord saves20-second app-private WAV parts and submits ready parts directly to OpenAI using the existing encrypted key. Duration and microphone activity stay visible. The queue retains audio offline and can transcribe the saved files after recovery/restart. No server, Railway deployment or extra key is needed. Recording stops when the app leaves the foreground; it resumes only after another explicit Start.
+
+View the chronological transcript, capture1–6 question photos, dictate and confirm your own attempts, then explicitly confirm Get Feedback. Feedback supports English listening exercise types and validates exact transcript quotations. Photos do not reset transcript/history. Review/follow-up, new/continue/delete sessions and retained local audio backups are implemented. Limits include60 recorded minutes,20 saved sessions and20 feedback turns. Transcription is near-live completed20-second batches, not word-level Realtime streaming.
+
+**Physical test first:** use Listening's MICROPHONE DIAGNOSTICS and2-second test, then a one-minute reference exercise. Actual mic/transcription/feedback and30–40-minute endurance remain unverified here. The40-minute automated test uses synthetic PCM, not real speech. See [LISTENING.md](docs/LISTENING.md) for implementation, limits and exact acceptance steps.
+
 ## Voice follow-up (0.4.0)
 
 After a real answer, select **ASK BY VOICE**. On the mathematics screen it follows ANSWER / STEPS / DIAGRAM / PROBLEM. Grant the normal microphone permission, tap to speak and stop when finished. Review the transcript: swipe reads long text, tap opens actions; CANCEL is initially selected. Select **SEND — ASK AI** explicitly. The tutor receives the selected exercise, original/current solution and branch history. No new photo is required and photos are not resent by default.
@@ -109,7 +119,7 @@ node scripts/test-math-renderer.cjs
 
 The normal wrapper build remains available. In this sandbox Gradle cache/daemon sockets are prohibited. The actual delivered APK is built using `python3 scripts/rebuild-offline-sdk.py`: a clean Kotlin compilation, D8, AAPT2, zipalign and apksigner against the original verified Gradle resources/external dependencies, adding the declared pure-Java Gson JAR. This fallback requires existing baseline intermediates and is explicitly not a successful full Gradle/lint/JUnit run. The voice update uses existing Android APIs and adds RECORD_AUDIO, an optional microphone feature and the documented speech-service visibility query; the SDK fallback explicitly synchronizes these declarations while preserving original resources/merged application attributes. Use normal Gradle for clean reproduction or future Android resource/library-manifest changes.
 
-206 Kotlin cases, 19 offline KaTeX/DOM-contract cases and 8 mocked USB helper tests run here; Android JPEG/Keystore instrumentation sources compile but require a device for execution. See [TEST_RESULTS.md](docs/TEST_RESULTS.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [DEVICE_COMPATIBILITY.md](docs/DEVICE_COMPATIBILITY.md) and [KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
+262 Kotlin cases, 19 offline KaTeX/DOM-contract cases and 8 mocked USB helper tests run here; Android JPEG/Keystore instrumentation sources compile but require a device for execution. See [TEST_RESULTS.md](docs/TEST_RESULTS.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [DEVICE_COMPATIBILITY.md](docs/DEVICE_COMPATIBILITY.md) and [KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
 
 For diagnosis: `scripts/collect-logs.sh`, `scripts/capture-screen.sh`, `scripts/collect-openai-probe.sh`. Key-settings screenshots are protected. Private logs/screenshots stay under ignored `evidence/private/`.
 

@@ -1,4 +1,4 @@
-# Known limitations — 0.4.0
+# Known limitations — 0.5.0
 
 * Native OpenAI DNS/TLS/HTTP401 is confirmed by the user's physical-device report. Actual new-key provisioning, Android Keystore behavior, authenticated Responses and Capture → Analyze → Answer still need the user-run physical acceptance test. No live AI success is claimed from fixtures or compilation.
 * The Mac sandbox blocks ADB and Gradle cache/daemon sockets. No further prohibited device probes were attempted. Actual APK packaging/signature validation uses standard SDK tools and original Gradle resources/dependencies; clean Gradle/lint/JUnit execution is not claimed here.
@@ -23,3 +23,9 @@
 * Short recording: <=25s, system recognition deadline30s, transcription45/55s, follow-up150/180s. Twelve successful follow-ups per photo session; recent6 ancestor turns are replayed within a bounded budget, with omitted-history count and current diagram retained. Older ambiguous references may need clarification. Unconfirmed voice drafts are not persisted across process death.
 * GENERAL legacy answers lack a recognized-question schema, so local context contains the actual saved answer. The model must request reattachment/clarification if the condition or exercise reference is ambiguous; only structured mathematical question selection is precisely indexed.
 * A non-mathematical/plain follow-up uses the existing native answer renderer; formulas require valid structured mathematics. Invalid model output does not become a successful turn. No second automatic repair call, remote context dependency or guaranteed mathematical correctness is claimed.
+
+* Listening has not been qualified on RG-glasses or a real authenticated transcription request. One continuous device recording, language accuracy, audio loss/rollover, heat/battery and30–40-minute endurance require the short-first physical checklist in LISTENING.md.
+* Personal architecture stays direct OpenAI. Listening uses the same Keystore credential and its at-rest/extraction limits. No backend/cloud deployment is a prerequisite. The old backend directory is unchanged and unused.
+* Long listening is foreground-only,20-second near-live batches plus API latency; it is not Realtime word streaming or internal playback capture. On pause, capture stops and preserves files. Local backup is the ordered WAV collection/index. Upstream acceptance with a lost response can make a later retry bill again; automatic attempts are bounded, not exactly-once billing.
+* Listening limits:60 minutes,400 parts,20 sessions,6 question photos,250000 transcript characters,6000 attempted-answer characters,20 feedback turns. Five automatic attempts per part; auth/quota/model failures pause until manual retry. Original audio is intentionally retained until explicit session deletion.
+* Feedback validates literal transcript evidence, not the model's entire understanding of a question or recognition accuracy. Empty recognition is marked uncertain; no transcript is reconstructed from guesses. Corrupt/missing backups prevent claiming completeness; invalid nonempty files are retained for recovery.

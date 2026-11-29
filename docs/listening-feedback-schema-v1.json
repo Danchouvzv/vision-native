@@ -1,0 +1,90 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "enum": [
+        1
+      ]
+    },
+    "session_id": {
+      "type": "string"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "question_number": {
+            "type": "string"
+          },
+          "exercise_type": {
+            "type": "string",
+            "enum": [
+              "multiple_choice",
+              "gap_filling",
+              "matching",
+              "sentence_completion",
+              "short_answer",
+              "unknown"
+            ]
+          },
+          "attempted_answer": {
+            "type": "string"
+          },
+          "feedback": {
+            "type": "string"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "segment_index": {
+                  "type": "integer"
+                },
+                "quote": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "segment_index",
+                "quote"
+              ]
+            }
+          }
+        },
+        "required": [
+          "question_number",
+          "exercise_type",
+          "attempted_answer",
+          "feedback",
+          "explanation",
+          "evidence"
+        ]
+      }
+    },
+    "follow_up_answer": {
+      "type": "string"
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "session_id",
+    "items",
+    "follow_up_answer",
+    "warnings"
+  ]
+}

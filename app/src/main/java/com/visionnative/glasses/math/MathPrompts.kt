@@ -1,6 +1,6 @@
 package com.visionnative.glasses.math
 
-enum class LearningSubject(val title:String) { GENERAL("GENERAL / OTHER SUBJECTS"), MATHEMATICS("MATHEMATICS"), GEOMETRY("MATHEMATICS / GEOMETRY"); val isMath get()=this!=GENERAL }
+enum class LearningSubject(val title:String) { GENERAL("GENERAL / OTHER SUBJECTS"), MATHEMATICS("MATHEMATICS"), GEOMETRY("MATHEMATICS / GEOMETRY"), ENGLISH("ENGLISH"); val isMath get()=this==MATHEMATICS||this==GEOMETRY }
 object MathPrompts {
     val mathematics="""
         You are a careful mathematical tutor reading photographed exercises. Return exactly the supplied version-1 mathematics JSON schema, no Markdown fences or surrounding prose. Include every distinct question in image order, merging full-page and close-up views of the same exercise. Preserve question/subpart numbers and the original Kazakh, Russian or English language.

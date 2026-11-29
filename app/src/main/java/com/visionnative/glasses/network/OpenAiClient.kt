@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import com.visionnative.glasses.ai.*
 import com.visionnative.glasses.math.LearningSubject
 import com.visionnative.glasses.voice.*
+import com.visionnative.glasses.listening.*
 import java.io.File
 import okhttp3.RequestBody.Companion.asRequestBody
 import com.visionnative.glasses.model.Photo
@@ -63,20 +64,37 @@ class OpenAiClient(private val context: Context, private val vault: CredentialVa
         }
         submit(body,if(attach)session.photos.size else 0,false,true)
     }
-    suspend fun transcribe(file:File):TranscriptionReply=withContext(Dispatchers.IO){
+    suspend fun transcribe(file:File,listening:Boolean=false):TranscriptionReply=withContext(Dispatchers.IO){
         if(!connected())throw ServiceFailure("NO_NETWORK","NO NETWORK — RETRY VOICE WHEN CONNECTED")
         require(file.isFile&&file.length() in 46..2_500_000)
         val secret=vault.read()
-        val body=MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("model",TranscriptionProtocol.MODEL)
-            .addFormDataPart("file","question.wav",file.asRequestBody("audio/wav".toMediaType())).build()
+        val builder=MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("model",TranscriptionProtocol.MODEL)
+            .addFormDataPart("file","question.wav",file.asRequestBody("audio/wav".toMediaType()))
+        if(listening)builder.addFormDataPart("prompt","English listening practice. Transcribe only audible speech verbatim in its original language, without summaries or translation.")
+        val body=builder.build()
         val request=Request.Builder().url(TranscriptionProtocol.ENDPOINT).header("Authorization","Bearer $secret").post(body).build()
-        try{execute(request,45){r->TranscriptionProtocol.parse(readBounded(r,32768),r.code).let{it.copy(text=it.text.replace(secret,"[credential redacted]"))}}}
+        try{execute(request,45){r->TranscriptionProtocol.parse(readBounded(r,32768),r.code,listening).let{it.copy(text=it.text.replace(secret,"[credential redacted]"))}}}
         catch(e:CancellationException){throw e}
         catch(e:ServiceFailure){throw e}
         catch(_:UnknownHostException){throw ServiceFailure("DNS","TRANSCRIPTION DNS FAILURE — RETRY")}
         catch(_:SSLException){throw ServiceFailure("TLS","TRANSCRIPTION TLS FAILURE — CHECK CLOCK / NETWORK")}
         catch(_:InterruptedIOException){throw ServiceFailure("TIMEOUT","TRANSCRIPTION TIMEOUT — RETRY VOICE")}
         catch(_:IOException){throw ServiceFailure("NETWORK_IO","TRANSCRIPTION NETWORK ERROR — RETRY VOICE")}
+    }
+    suspend fun listeningFeedback(session:ListeningSession,prompt:String,model:String,photos:PhotoStore,viewedFeedback:Int=session.history.lastIndex):AiReply=withContext(Dispatchers.IO){
+        ListeningFeedback.validateRequest(session,prompt,model,viewedFeedback)
+        session.photos.forEach{PhotoStore.validate(photos.file(it).readBytes())}
+        val body=object:RequestBody(){
+            override fun contentType()=JSON
+            override fun writeTo(sink:BufferedSink){ListeningFeedback.request(session,prompt,model,{i->
+                val image=PhotoStore.decodeSampled(photos.file(session.photos[i]),2048)
+                try{ByteArrayOutputStream().use{out->check(image.compress(Bitmap.CompressFormat.JPEG,90,out));out.toByteArray()}}finally{image.recycle()}
+            },viewedFeedback){sink.writeUtf8(it)}}
+        }
+        submit(body,session.photos.size,false,true).also{reply->
+            if(reply.refused)throw ServiceFailure("LISTENING_DECLINED","OPENAI DID NOT RETURN PRACTICE FEEDBACK — SESSION KEPT")
+            try{ListeningFeedback.parse(reply.answer,session.id,session.segments)}catch(_:Exception){throw ServiceFailure("LISTENING_FORMAT","LISTENING FEEDBACK INVALID — SESSION KEPT")}
+        }
     }
     suspend fun test(model: String): AiReply = withContext(Dispatchers.IO) {
         submit(ResponsesProtocol.testRequest(model).toRequestBody(JSON), 0, true)

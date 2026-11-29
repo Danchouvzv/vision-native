@@ -1,4 +1,4 @@
-# Architecture — personal direct OpenAI, version 0.4.0
+# Architecture — personal direct OpenAI, version 0.5.0
 
 Native Views / SessionViewModel / Camera2 / PhotoStore / OpenAiClient. Existing CameraController, PhotoStore and InputRouter/NavigationGate source hashes are unchanged from the earlier working checkpoint. The photo index format remains version 1, preserving stored photos/results across normal updates.
 
@@ -41,3 +41,9 @@ See [MATHEMATICS_ENGINE.md](MATHEMATICS_ENGINE.md). New SUBJECTS/MATH_RESULT sta
 See [VOICE_FOLLOW_UP.md](VOICE_FOLLOW_UP.md). Activity-owned VoiceCapture selects available standard recognizers or an explicit short AudioRecord/WAV transcription route. TranscriptGate separates recognition from confirmed tutor submission. New voice screens never route Camera2 shutter actions. Pause/cancel closes the microphone and cancels audio/network work.
 
 ConversationSession/ConversationStore preserve the immutable original answer and photo binding plus a bounded parent-linked history in no-backup AtomicFile storage. FollowUpProtocol replays local selected-exercise/current-solution context with store:false; previous_response_id is intentionally not assumed usable for the existing stateless original responses. FollowUpContract validates a closed versioned result and reuses MathContract/GeometryValidation. Revised diagrams create new turns; original data is never overwritten. Last selected exercise/view is restored independently. OpenAiClient reuses the encrypted vault and cancellable HTTPS infrastructure for both transcription and follow-up, with no backend or new permanent key.
+
+## Independent English Listening session
+
+See [LISTENING.md](LISTENING.md). English routes through its native submenu; Listening does not add a main-menu action. ContinuousRecorder owns one foreground AudioRecord and rolls durable PCM16 WAV parts without reopening the mic. AudioBackup checkpoints/seals/recovers files; ListeningStore atomically persists a separate session and dedicated PhotoStore root under noBackupFilesDir. Primary capture/state is preserved through explicit external-capture routing, so Listening questions never overwrite the ordinary photo session or reset its own transcript.
+
+ListeningViewModel coordinates an explicit recording lifecycle, selected session, bounded chronological transcription queue, attempts, strict feedback and history. The shared fixed OpenAI client/Keystore key is reused directly, without the earlier backend proposal. Completed segments are immutable; feedback waits for a complete transcript and actual attempts. Literal evidence/session IDs/selected-feedback context are checked. Recording pauses on Activity pause; queue recovery never restarts the mic. No new permissions, Android service or third-party dependency were added.

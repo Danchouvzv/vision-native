@@ -19,6 +19,7 @@ class VoiceCapture(private val context:Context,private val scope:CoroutineScope)
     private var job:Job?=null
     private var deadline:Job?=null
     private var epoch=0
+    val active:Boolean get()=job?.isActive==true||recognizer!=null
     fun cancel(){epoch++;deadline?.cancel();deadline=null;job?.cancel();job=null;recorder?.stop();recorder=null;recognizer?.let{runCatching{it.cancel()};runCatching{it.destroy()}};recognizer=null}
     fun stop(){recorder?.stop();runCatching{recognizer?.stopListening()}}
     fun start(language:String,forceAudio:Boolean,processing:()->Unit,transcript:(TranscriptionReply)->Unit,clip:suspend(RecordedClip)->Unit,error:(String)->Unit){

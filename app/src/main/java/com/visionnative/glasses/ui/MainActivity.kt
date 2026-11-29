@@ -22,10 +22,15 @@ import com.visionnative.glasses.session.SessionViewModel
 import com.visionnative.glasses.util.Diagnostics
 import kotlinx.coroutines.*
 import com.visionnative.glasses.voice.*
+import com.visionnative.glasses.listening.*
 
 /** Native Views, one explicit selectable list. No focus depends on vendor key assumptions. */
 class MainActivity : ComponentActivity() {
     private lateinit var vm: SessionViewModel
+    private lateinit var listening:ListeningViewModel
+    private var listeningActions=false
+    private val listeningScreens=setOf(Screen.LISTENING_HOME,Screen.LISTENING_RECORDING,Screen.LISTENING_STATUS,Screen.LISTENING_TRANSCRIPT,Screen.LISTENING_REVIEW,Screen.LISTENING_FEEDBACK_CONFIRM,Screen.LISTENING_FEEDBACK,Screen.LISTENING_SESSIONS,Screen.LISTENING_DELETE,Screen.LISTENING_VOICE,Screen.LISTENING_SETTINGS)
+    private val listeningReadScreens=setOf(Screen.LISTENING_TRANSCRIPT,Screen.LISTENING_REVIEW,Screen.LISTENING_FEEDBACK)
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
     private lateinit var scroll: ScrollView
@@ -75,6 +80,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         vm = ViewModelProvider(this)[SessionViewModel::class.java]
+        listening=ViewModelProvider(this)[ListeningViewModel::class.java]
         InputAction.values().forEach { action -> if (prefs.contains("key_${action.name}")) router.bind(prefs.getInt("key_${action.name}", 0), action) }
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -96,6 +102,10 @@ class MainActivity : ComponentActivity() {
         setContentView(root)
         root.post { applyViewport(); Diagnostics.event("VIEWPORT", "widthPx=${root.width} heightPx=${root.height} density=${resources.displayMetrics.density}") }
         vm.ui.observe(this) { render(it) }
+        listening.ui.observe(this){l->
+            if(vm.state.screen==Screen.LISTENING_RECORDING&&!l.recording){vm.move(Screen.LISTENING_HOME);return@observe}
+            if(vm.state.screen in listeningScreens)render(vm.state)
+        }
         Diagnostics.event("APP_STARTED", "sdk=${android.os.Build.VERSION.SDK_INT} model=${android.os.Build.MODEL}")
     }
     private fun applyViewport() {
@@ -116,7 +126,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun render(state: UiState) {
         if (isFinishing || isDestroyed) return
-        if (state.screen == Screen.API_KEY_SETTINGS || state.screen == Screen.KEY_DELETE_CONFIRMATION) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (state.screen == Screen.API_KEY_SETTINGS || state.screen == Screen.KEY_DELETE_CONFIRMATION || state.screen==Screen.LISTENING_SETTINGS) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val changed = lastScreen != state.screen
         val answerKey="${vm.conversation?.id}/${vm.activeTurnId}/${vm.mathDemo}"
@@ -125,10 +135,17 @@ class MainActivity : ComponentActivity() {
         if (changed) {
             if (lastScreen == Screen.RESULT) resultY = scroll.scrollY
             if (lastScreen in cameraStates && state.screen !in cameraStates) closeCamera()
+            if(lastScreen in listeningScreens&&state.screen !in listeningScreens&&!vm.externalCapture)listening.pause()
             lastScreen = state.screen
             selection.reset()
             if (state.screen == Screen.RESULT) resultActions = false
             if(state.screen==Screen.VOICE_CONFIRMATION)transcriptActions=false
+            if(state.screen in listeningReadScreens)listeningActions=false
+        }
+        if(!changed&&state.screen==Screen.LISTENING_RECORDING){
+            header.text="● ENGLISH LISTENING — RECORDING"
+            content.findViewWithTag<TextView>("listening-meter")?.text=listeningMeter()
+            return
         }
         // Keep the live TextureView/session intact when READY changes to CAPTURING.
         if (!changed && state.screen in cameraStates) { header.text = "VISION NATIVE | ${state.photos.size} PHOTOS"; return }
@@ -147,7 +164,7 @@ class MainActivity : ComponentActivity() {
         buttons.clear()
         header.text = "VISION NATIVE | ${state.photos.size} PHOTO${if (state.photos.size == 1) "" else "S"}"
         footer.text = "SWIPE: SELECT | TAP: OPEN | BACK: RETURN"
-        if (state.message.isNotEmpty() && state.screen != Screen.MATH_RESULT) line(state.message, 16f)
+        if (state.message.isNotEmpty() && state.screen != Screen.MATH_RESULT&&state.screen !in listeningScreens) line(state.message, 16f)
         when (state.screen) {
             Screen.HOME -> {
                 if (!state.loaded) line("Storage must load before capture.")
@@ -178,7 +195,7 @@ class MainActivity : ComponentActivity() {
                 if (resumed) scheduleNoPreviewFallback()
                 line("TAP WHEN READY TO CAPTURE\nBACK: CANCEL", 17f)
             }
-            Screen.CAPTURE_ERROR -> { button("RETRY CAPTURE") { openCameraScreen(vm.replacement) }; button("BACK TO MENU") { vm.back() } }
+            Screen.CAPTURE_ERROR -> { button("RETRY CAPTURE") { openCameraScreen(vm.replacement,vm.externalCapture) }; button("BACK TO MENU") { if(vm.externalCapture)vm.cancelExternalCapture()else vm.back() } }
             Screen.PHOTO_GALLERY -> {
                 if (state.photos.isEmpty()) line("0 PHOTOS")
                 state.photos.forEachIndexed { i, p -> button("PHOTO ${i + 1} — ${p.width}×${p.height}") { vm.selectPhoto(i) } }
@@ -226,7 +243,7 @@ class MainActivity : ComponentActivity() {
                 footer.text = "SWIPE: SCROLL | TAP: ACTIONS | BACK: PHOTOS"
             }
             Screen.SUBJECTS -> {
-                LearningSubject.values().forEach { subject -> button(subject.title) { vm.setSubject(subject);vm.move(Screen.HOME,"SUBJECT: ${subject.title}") } }
+                LearningSubject.values().forEach { subject -> button(subject.title) { vm.setSubject(subject);if(subject==LearningSubject.ENGLISH)vm.move(Screen.ENGLISH_MENU)else vm.move(Screen.HOME,"SUBJECT: ${subject.title}") } }
                 button("BACK") { vm.back() }
             }
             Screen.MATH_RESULT -> {
@@ -265,6 +282,102 @@ class MainActivity : ComponentActivity() {
                     scroll.post { mathPanel?.layoutParams=LinearLayout.LayoutParams(-1,scroll.height.coerceAtLeast(dp(120))) }
                     footer.text="SWIPE: SELECT | TAP: OPEN | BACK: PHOTOS"
                 }
+            }
+            Screen.ENGLISH_MENU -> {
+                button("PHOTO PRACTICE — EXISTING FLOW") { vm.setSubject(LearningSubject.ENGLISH);vm.move(Screen.HOME,"ENGLISH PHOTO PRACTICE") }
+                button("LISTENING") { listening.open();vm.move(Screen.LISTENING_HOME) }
+                button("BACK TO SUBJECTS") { vm.move(Screen.SUBJECTS) }
+            }
+            Screen.LISTENING_HOME -> {
+                val l=listening.state;val s=l.session
+                line("ENGLISH / LISTENING",18f);line(l.message,15f)
+                if(s==null)button("LOAD / RETRY") { listening.open() }
+                else{
+                    line("AUDIO ${l.durationMs/60000}:${(l.durationMs/1000%60).toString().padStart(2,'0')} | ${s.segments.size} WAV FILES\n${s.photos.size} QUESTION PHOTOS | ${listening.pending} SEGMENTS PENDING",15f)
+                    button("START / CONTINUE RECORDING") { startListeningRecording() }
+                    button("TRANSCRIPTION STATUS") { vm.move(Screen.LISTENING_STATUS) }
+                    button("TRANSCRIBE SAVED AUDIO / RETRY") { listening.retryTranscription();vm.move(Screen.LISTENING_STATUS) }
+                    button("CAPTURE QUESTIONS (${s.photos.size}/6)") { if(s.photos.size>=6)listening.status("SIX QUESTION PHOTOS MAXIMUM")else openCameraScreen(listeningTarget=true) }
+                    if(s.photos.isNotEmpty())button("DELETE LAST QUESTION PHOTO") { listening.deleteLastQuestion() }
+                    button("REVIEW PRACTICE ANSWERS") { vm.move(Screen.LISTENING_REVIEW) }
+                    button("VIEW TRANSCRIPT") { vm.move(Screen.LISTENING_TRANSCRIPT) }
+                    button("VIEW FEEDBACK") { vm.move(Screen.LISTENING_FEEDBACK) }
+                    button("NEW SESSION — KEEP THIS ONE") { listening.newSession() }
+                    button("SAVED LISTENING SESSIONS") { vm.move(Screen.LISTENING_SESSIONS) }
+                    button("CLEAR / DELETE THIS SESSION") { vm.move(Screen.LISTENING_DELETE) }
+                }
+                button("OPENAI SETTINGS — EXISTING KEY") { vm.move(Screen.LISTENING_SETTINGS) }
+                button("MICROPHONE DIAGNOSTICS") { listening.status(VoiceCapture.report(this)) }
+                button("TEST MICROPHONE — 2 SECONDS / DELETE") { if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),42)else{listening.status("● MICROPHONE ON — LOCAL TEST / NO UPLOAD");voice.testMicrophone{listening.status(it)}} }
+                button("BACK TO ENGLISH") { voice.cancel();listening.pause();vm.move(Screen.ENGLISH_MENU) }
+            }
+            Screen.LISTENING_RECORDING -> {
+                header.text="● ENGLISH LISTENING — RECORDING"
+                content.addView(text(listeningMeter(),18f).apply{tag="listening-meter"})
+                button("STOP RECORDING / FINALIZE") { listening.stopRecording() }
+                footer.text="MICROPHONE ON | TAP: STOP | BACK: STOP"
+            }
+            Screen.LISTENING_STATUS -> {
+                val l=listening.state;line(l.message,16f);line("${listening.pending} PENDING / ${l.session?.segments?.size ?: 0} SAVED\n${listening.connectionStatus()}\nAudio backup is kept. Empty recognition is marked uncertain.",15f)
+                l.session?.segments?.filter{it.status!="DONE"}?.take(12)?.forEach{line("SEGMENT ${it.index+1}: ${it.status} / TRY ${it.attempts} / ${it.error}",13f)}
+                button("RETRY SAVED AUDIO") { listening.retryTranscription() }
+                button("BACK") { vm.move(Screen.LISTENING_HOME) }
+            }
+            Screen.LISTENING_TRANSCRIPT -> {
+                line(listening.transcriptText(),19f)
+                button("READ / SCROLL") { listeningActions=false;scroll.smoothScrollTo(0,0) }
+                button("PREVIOUS FIVE SEGMENTS") { listeningActions=false;listening.transcriptPage(-1);scroll.post{scroll.scrollTo(0,0)} }
+                button("NEXT FIVE SEGMENTS") { listeningActions=false;listening.transcriptPage(1);scroll.post{scroll.scrollTo(0,0)} }
+                button("BACK") { vm.move(Screen.LISTENING_HOME) }
+            }
+            Screen.LISTENING_REVIEW -> {
+                line("YOUR PRACTICE ATTEMPTS\n"+(listening.state.session?.attemptedAnswers?.ifBlank{"NONE YET"} ?: "NO SESSION"),19f)
+                line(listening.state.message,15f)
+                button("ADD ATTEMPT BY VOICE") { listening.prepareVoice("ATTEMPT");vm.move(Screen.LISTENING_VOICE) }
+                button("GET FEEDBACK — CONFIRM FIRST") { vm.move(Screen.LISTENING_FEEDBACK_CONFIRM) }
+                button("CLEAR MY ATTEMPTS") { listening.clearAttempts() }
+                button("READ / SCROLL") { listeningActions=false;scroll.smoothScrollTo(0,0) }
+                button("BACK") { vm.move(Screen.LISTENING_HOME) }
+            }
+            Screen.LISTENING_FEEDBACK_CONFIRM -> {
+                line("SEND COMPLETE TRANSCRIPT, ${listening.state.session?.photos?.size ?: 0} QUESTION PHOTOS, ATTEMPTED ANSWERS AND HISTORY DIRECTLY TO OPENAI?\nUses your existing OpenAI API quota.",17f)
+                line(listening.state.message,15f)
+                button("CANCEL") { vm.move(Screen.LISTENING_REVIEW) }
+                button("CONFIRM / GET FEEDBACK") { listening.getFeedback(vm.aiSettings.currentModel);vm.move(Screen.LISTENING_FEEDBACK) }
+            }
+            Screen.LISTENING_FEEDBACK -> {
+                line(listening.state.message,15f);line(listening.feedbackText(),19f)
+                if(listening.state.feedbackBusy)button("CANCEL FEEDBACK REQUEST") { listening.cancelFeedback() }
+                else{
+                    button("READ / SCROLL") { listeningActions=false;scroll.smoothScrollTo(0,0) }
+                    button("PREVIOUS FEEDBACK") { listeningActions=false;listening.feedback(-1);scroll.post{scroll.scrollTo(0,0)} }
+                    button("NEXT FEEDBACK") { listeningActions=false;listening.feedback(1);scroll.post{scroll.scrollTo(0,0)} }
+                    button("ASK FOLLOW-UP BY VOICE") { listening.prepareVoice("FOLLOWUP");vm.move(Screen.LISTENING_VOICE) }
+                    button("REVIEW ATTEMPTS / RETRY") { vm.move(Screen.LISTENING_REVIEW) }
+                }
+                button("BACK") { listening.cancelFeedback();vm.move(Screen.LISTENING_HOME) }
+            }
+            Screen.LISTENING_VOICE -> {
+                val l=listening.state;line(l.message,18f)
+                if(l.voicePhase=="CONFIRM"&&l.voicePurpose=="FOLLOWUP")line("Confirm sends the complete transcript, saved question photos and prior feedback directly to OpenAI.",14f)
+                when(l.voicePhase){
+                    "LISTENING"->button("STOP / TRANSCRIBE") { voice.stop() }
+                    "PROCESSING"->line("PROCESSING AUDIO — UP TO 65 SECONDS",15f)
+                    "CONFIRM"->{button("CANCEL — DO NOT SEND") { voice.cancel();vm.move(Screen.LISTENING_REVIEW) };button(if(l.voicePurpose=="ATTEMPT")"CONFIRM / SAVE MY ATTEMPT" else "CONFIRM / ASK FOLLOW-UP") { if(l.voicePurpose=="ATTEMPT"){listening.saveAttempt();vm.move(Screen.LISTENING_REVIEW)}else{listening.getFeedback(vm.aiSettings.currentModel,true);vm.move(Screen.LISTENING_FEEDBACK)} };button("RETRY VOICE") { listening.prepareVoice(l.voicePurpose) }}
+                    else->button("TAP TO SPEAK") { startListeningVoice() }
+                }
+                button("CANCEL / BACK") { voice.cancel();vm.move(Screen.LISTENING_REVIEW) }
+            }
+            Screen.LISTENING_SESSIONS -> {
+                listening.state.sessions.forEach{s->button("${java.text.SimpleDateFormat("MMM d HH:mm",java.util.Locale.US).format(java.util.Date(s.createdAt))} / ${s.segments.size} WAV / ${s.photos.size} PHOTOS") { listening.choose(s.id);vm.move(Screen.LISTENING_HOME) }}
+                button("BACK") { vm.move(Screen.LISTENING_HOME) }
+            }
+            Screen.LISTENING_DELETE -> { line("DELETE THIS SESSION'S AUDIO, TRANSCRIPT, QUESTION PHOTOS AND FEEDBACK?\nOther subjects and sessions stay.",18f);button("CANCEL") { vm.move(Screen.LISTENING_HOME) };button("CONFIRM DELETE") { listening.deleteSession();vm.move(Screen.LISTENING_HOME) } }
+            Screen.LISTENING_SETTINGS -> {
+                line("${listening.connectionStatus()}\n${listening.state.message}",17f)
+                button("ADD / REPLACE OPENAI KEY — USB") { listening.setup() }
+                button("STOP USB SETUP") { listening.closeSetup() }
+                button("BACK") { listening.closeSetup();listening.retryTranscription();vm.move(Screen.LISTENING_HOME) }
             }
             Screen.VOICE_READY -> {
                 button("TAP TO SPEAK") { startVoice() }
@@ -369,6 +482,7 @@ class MainActivity : ComponentActivity() {
             }
             else -> Unit
         }
+        if(state.screen in listeningReadScreens)footer.text=if(listeningActions)"SWIPE: SELECT | TAP: OPEN | BACK: RETURN" else "SWIPE: READ | TAP: ACTIONS | BACK: RETURN"
         selection.resize(buttons.size)
         highlight(false)
         if (changed||resultContentChanged) scroll.post { scroll.scrollTo(0, if (state.screen == Screen.RESULT) resultY else 0) }
@@ -389,12 +503,23 @@ class MainActivity : ComponentActivity() {
         Diagnostics.event("ACTION_TRIGGERED", "action=$action screen=${vm.state.screen}")
         if (action == InputAction.BACK) {
             learn = null
+            if(vm.state.screen in listeningScreens){
+                voice.cancel();listening.closeSetup()
+                if(listening.state.recording){listening.stopRecording();return}
+                if(vm.state.screen==Screen.LISTENING_HOME){listening.pause();vm.move(Screen.ENGLISH_MENU)}else{listening.cancelFeedback();vm.move(Screen.LISTENING_HOME)}
+                return
+            }
+            if(vm.state.screen==Screen.ENGLISH_MENU){vm.move(Screen.SUBJECTS);return}
+            if(vm.externalCapture&&vm.state.screen in cameraStates+Screen.CAPTURE_ERROR){closeCamera();vm.cancelExternalCapture();return}
             if(vm.state.screen in voiceScreens){voice.cancel();vm.cancelVoice();return}
             if(vm.state.screen==Screen.CONVERSATION_HISTORY){vm.showTurn(vm.activeTurnId);return}
             if(vm.state.screen==Screen.MIC_DIAGNOSTICS)voice.cancel()
             if (vm.state.screen in cameraStates) closeCamera()
             if (vm.state.screen in setOf(Screen.RESULT,Screen.MATH_RESULT)) vm.move(Screen.PHOTO_GALLERY) else vm.back()
             return
+        }
+        if(vm.state.screen in listeningReadScreens&&!listeningActions){
+            when(action){InputAction.NEXT->scroll.smoothScrollBy(0,scroll.height*2/3);InputAction.PREVIOUS->scroll.smoothScrollBy(0,-scroll.height*2/3);InputAction.ACTIVATE->{listeningActions=true;selection.reset();highlight();footer.text="SWIPE: SELECT | TAP: OPEN | BACK: RETURN"};else->Unit};return
         }
         if(vm.state.screen==Screen.VOICE_CONFIRMATION&&!transcriptActions){
             when(action){
@@ -459,22 +584,28 @@ class MainActivity : ComponentActivity() {
     }
     @Deprecated("Legacy Android back dispatch") override fun onBackPressed() { route(InputAction.BACK) }
 
-    private fun openCameraScreen(id: String? = null) {
+    private fun openCameraScreen(id: String? = null,listeningTarget:Boolean=false) {
+        if(listeningTarget&&(listening.state.recording||listening.state.session==null)){listening.status("STOP RECORDING FIRST");return}
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            pendingReplacement = id
+            pendingReplacement = id;pendingExternal=listeningTarget
             requestPermissions(arrayOf(Manifest.permission.CAMERA), 40)
-        } else vm.beginCamera(id)
+        } else vm.beginCamera(id,listeningTarget)
     }
     private fun startVoice(){
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),41);return}
         if(!vm.voiceListening())return
         voice.start(vm.voiceLanguage,vm.voiceForceAudio,{vm.voiceProcessing()},{vm.voiceTranscript(it)},{vm.transcribeClip(it)},{vm.voiceError(it)})
     }
+    private fun listeningMeter():String {val l=listening.state;return "DURATION ${l.durationMs/60000}:${(l.durationMs/1000%60).toString().padStart(2,'0')}\nMIC SIGNAL ${l.peak} / 32768\n${l.session?.segments?.size ?: 0} SAVED WAV / ${listening.pending} PENDING\n${l.message}\nKeep this screen active. Leaving stops and preserves audio."}
+    private fun startListeningRecording(){if(voice.active){listening.status("FINISH THE MICROPHONE TEST / VOICE INPUT FIRST");return};if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),42);return};listening.startRecording();if(listening.state.recording)vm.move(Screen.LISTENING_RECORDING)}
+    private fun startListeningVoice(){if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),42);return};listening.voiceStart();voice.start("en-US",false,{listening.voiceProcessing()},{listening.transcript(it)},{listening.transcribeVoice(it)},{listening.voiceError(it)})}
+    private var pendingExternal=false
     private var pendingReplacement: String? = null
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, grants: IntArray) {
         super.onRequestPermissionsResult(code, permissions, grants)
+        if(code==42){listening.status(if(grants.firstOrNull()==PackageManager.PERMISSION_GRANTED)"MICROPHONE PERMISSION GRANTED — TAP TO START" else "MICROPHONE PERMISSION DENIED");return}
         if(code==41){vm.message(if(grants.firstOrNull()==PackageManager.PERMISSION_GRANTED)"MICROPHONE PERMISSION GRANTED — TAP TO START" else "MICROPHONE PERMISSION DENIED — ENABLE IN SYSTEM APP PERMISSIONS");return}
-        if (code == 40) { if (grants.firstOrNull() == PackageManager.PERMISSION_GRANTED) vm.beginCamera(pendingReplacement) else vm.message("CAMERA PERMISSION REQUIRED — enable in system app permissions"); pendingReplacement = null }
+        if (code == 40) { if (grants.firstOrNull() == PackageManager.PERMISSION_GRANTED) vm.beginCamera(pendingReplacement,pendingExternal) else vm.message("CAMERA PERMISSION REQUIRED — enable in system app permissions"); pendingReplacement = null }
     }
     private fun scheduleNoPreviewFallback() {
         scope.launch { delay(800); if (resumed && vm.state.screen == Screen.CAMERA_OPENING && camera == null && cameraJob?.isActive != true) startCamera(null) }
@@ -509,7 +640,7 @@ class MainActivity : ComponentActivity() {
         val current = camera ?: return
         if (!vm.captureStarted()) return
         cameraJob = scope.launch {
-            try { val jpeg = current.capture(); current.close(); camera = null; vm.saveCapture(jpeg) }
+            try { val jpeg = current.capture(); current.close(); camera = null; if(vm.externalCapture){if(listening.saveQuestion(jpeg))vm.externalCaptureSaved()else vm.cameraError("LISTENING QUESTION SAVE FAILED — TRANSCRIPT KEPT")}else vm.saveCapture(jpeg) }
             catch (e: TimeoutCancellationException) { current.close(); camera = null; vm.cameraError("CAPTURE TIMEOUT — RETRY / BACK") }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { current.close(); camera = null; vm.cameraError("CAPTURE FAILED — ${e.javaClass.simpleName}") }
@@ -523,6 +654,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onResume() {
         super.onResume(); resumed = true
+        if(vm.state.screen in listeningScreens||vm.externalCapture)listening.activate()
         if (vm.state.screen == Screen.CAMERA_OPENING) {
             val texture = previewTexture
             if (texture?.isAvailable == true) startCamera(texture.surfaceTexture) else scheduleNoPreviewFallback()
@@ -530,7 +662,8 @@ class MainActivity : ComponentActivity() {
     }
     override fun onPause() {
         resumed = false; router.reset(); navigationGate.reset()
-        voice.cancel();vm.interruptVoice()
+        voice.cancel();vm.interruptVoice();listening.pause()
+        if(vm.state.screen==Screen.LISTENING_VOICE&&listening.state.voicePhase in setOf("LISTENING","PROCESSING"))listening.voiceError("VOICE INTERRUPTED — RETRY")
         if(vm.state.screen==Screen.MIC_DIAGNOSTICS)vm.message("MIC TEST STOPPED — RETRY WHEN ACTIVE")
         if (vm.state.screen == Screen.API_KEY_SETTINGS) vm.stopProvisioning()
         if (vm.state.screen in cameraStates) { closeCamera(); vm.cameraError("CAMERA PAUSED — retry when ready") }

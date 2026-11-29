@@ -97,13 +97,16 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
         if (!machine.move(screen)) { Diagnostics.event("TRANSITION_REJECTED", "from=${state.screen} to=$screen"); return }
         mutable.value = state.copy(screen = screen, message = message)
     }
-    fun beginCamera(id: String? = null): Boolean {
-        if (!state.loaded || storageBusy || state.screen in setOf(Screen.ANALYZING, Screen.NETWORK_CHECK)) return false
-        if (id == null && state.photos.size >= com.visionnative.glasses.BuildConfig.MAX_PHOTOS) { message("PHOTO LIMIT REACHED — delete or retake"); return false }
-        replacement = id
+    var externalCapture=false;private set
+    fun beginCamera(id: String? = null,external:Boolean=false): Boolean {
+        if ((!state.loaded&&!external) || storageBusy || state.screen in setOf(Screen.ANALYZING, Screen.NETWORK_CHECK)) return false
+        if (!external && id == null && state.photos.size >= com.visionnative.glasses.BuildConfig.MAX_PHOTOS) { message("PHOTO LIMIT REACHED — delete or retake"); return false }
+        replacement = id;externalCapture=external
         move(Screen.CAMERA_OPENING, "OPENING CAMERA…")
         return state.screen == Screen.CAMERA_OPENING
     }
+    fun externalCaptureSaved(){if(state.screen!=Screen.CAPTURING)return;move(Screen.CAPTURE_SUCCESS);externalCapture=false;move(Screen.LISTENING_HOME)}
+    fun cancelExternalCapture(){externalCapture=false;move(Screen.LISTENING_HOME)}
     fun cameraReady(message: String) { if (state.screen == Screen.CAMERA_OPENING) move(Screen.CAMERA_READY, message) }
     fun captureStarted(): Boolean { if (state.screen != Screen.CAMERA_READY || storageBusy) return false; move(Screen.CAPTURING, "CAPTURING…"); return true }
     fun cameraError(reason: String) {

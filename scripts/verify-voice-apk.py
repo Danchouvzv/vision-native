@@ -7,7 +7,10 @@ apk=root/'dist/vision-native-debug.apk'
 sdk=Path(os.environ.get('ANDROID_HOME',str(Path.home()/'Library/Android/sdk')))
 tool=sdk/'build-tools/34.0.0/aapt'
 badging=subprocess.check_output([str(tool),'dump','badging',str(apk)],text=True)
-assert "name='com.visionnative.glasses' versionCode='7' versionName='0.4.0'" in badging
+config=(root/'app/build.gradle.kts').read_text()
+version_code=re.search(r'versionCode\s*=\s*(\d+)',config).group(1)
+version_name=re.search(r'versionName\s*=\s*"([0-9.]+)"',config).group(1)
+assert f"name='com.visionnative.glasses' versionCode='{version_code}' versionName='{version_name}'" in badging
 assert "sdkVersion:'26'" in badging and "targetSdkVersion:'34'" in badging
 permissions=set(re.findall(r"uses-permission: name='([^']+)'",badging))
 assert permissions=={'android.permission.CAMERA','android.permission.INTERNET','android.permission.ACCESS_NETWORK_STATE','android.permission.RECORD_AUDIO'}
@@ -33,7 +36,7 @@ original=json.loads((root/'evidence/voice-preserved-before.json').read_text())
 for name,digest in original.items():
     assert hashlib.sha256((root/'app/src/main/java/com/visionnative/glasses'/name).read_bytes()).hexdigest()==digest,name
 (root/'evidence/voice-preserved-after.json').write_text(json.dumps(original,indent=2)+'\n')
-print('PASS real APK CRC / package / 0.4.0 versionCode7 / minSDK26 targetSDK34')
+print(f'PASS real APK CRC / package / {version_name} versionCode{version_code} / minSDK26 targetSDK34')
 print('PASS original signing certificate; signature schemes verified by apksigner')
 print('PASS RECORD_AUDIO declaration, speech-service visibility query, no background service')
 print('PASS native voice/context classes and documented transcription model packaged')

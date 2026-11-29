@@ -28,3 +28,8 @@ dist/*.aab
 !dist/vision-native-debug.apk
 dist/*.zip
 dist/SOURCE_SHA256SUMS
+
+# Personal practice recordings remain local.
+*.wav
+*.pcm
+*.part

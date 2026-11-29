@@ -1,9 +1,9 @@
 {
   "applicationId": "com.visionnative.glasses",
-  "versionName": "0.4.0",
-  "versionCode": 7,
-  "apkSizeBytes": 3542822,
-  "sha256": "80f484b7ca6d4fb47be5a71cd2f46035af10d3940029a5838680dbd6c153efdd",
+  "versionName": "0.5.0",
+  "versionCode": 8,
+  "apkSizeBytes": 3608358,
+  "sha256": "fa71b75beedf1292b6ad3807f58df1faa2ca15c7a593fdc25ca5372aba97255f",
   "build": "Kotlin compiler + D8 + AAPT2 + zipalign + apksigner with verified Gradle resources/runtime dependencies",
   "models": [
     "gpt-6.2-astra",
@@ -15,10 +15,15 @@
   "visibleVerbosity": "low",
   "resultTextSp": 19,
   "controlTextSp": 18,
-  "automatedBehavioralCases": 233,
+  "automatedBehavioralCases": 289,
   "liveModelTaskAccuracyVerified": false,
   "microphoneVerifiedOnDevice": false,
   "speechRecognitionVerifiedOnDevice": false,
   "followUpVerifiedWithLiveApi": false,
-  "geometryCorrectionVerifiedOnDevice": false
+  "geometryCorrectionVerifiedOnDevice": false,
+  "additionalLegacyBackendTests": 37,
+  "listeningVerification": "synthetic PCM and local fixtures only",
+  "continuousMicrophoneEnduranceVerified": false,
+  "listeningLiveApiVerified": false,
+  "architecture": "Personal direct OpenAI HTTPS; existing Keystore key; no backend"
 }
