@@ -1,0 +1,4 @@
+
+> vision-native-backend@0.1.0 check
+> node --check src/core.ts && node --check src/server.ts
+

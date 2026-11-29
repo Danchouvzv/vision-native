@@ -1,0 +1,8 @@
+PASS ZIP integrity, unique DEX class definitions and original runtime dependency preservation
+PASS direct client, Keystore/AES-GCM/HMAC, consent and existing navigation markers
+PASS no old Android backend flow, no test answer or project-key literal packaged
+PASS original resources and camera/photo/navigation source hashes preserved
+PASS version 0.2.0 (4), original certificate and pinned checksum
+APK bytes: 2451199
+SHA256: cf228b3ec323a85b11586e76d2705258150701daa245ffa7e7f7914588a16be4
+Physical fresh-key provisioning, authenticated API and camera-to-answer remain pending user test

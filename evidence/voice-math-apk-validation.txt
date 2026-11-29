@@ -1,0 +1,5 @@
+PASS 66 bundled math assets, including 60 font files, byte-for-byte source/APK identity
+PASS APK CRC, math/native class presence, no credential-shaped embedded token
+PASS exact CameraController, PhotoStore and InputRouter/NavigationGate source hashes
+APK bytes: 3542822
+SHA256: 80f484b7ca6d4fb47be5a71cd2f46035af10d3940029a5838680dbd6c153efdd

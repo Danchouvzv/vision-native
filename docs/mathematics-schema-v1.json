@@ -1,0 +1,795 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "enum": [
+        1
+      ]
+    },
+    "subject": {
+      "type": "string",
+      "enum": [
+        "mathematics"
+      ]
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "question_number": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "kk",
+              "ru",
+              "en",
+              "other"
+            ]
+          },
+          "topic": {
+            "type": "string"
+          },
+          "problem_statement": {
+            "type": "string"
+          },
+          "givens": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "find": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "explanation": {
+                  "type": "string"
+                },
+                "latex": {
+                  "type": "string"
+                },
+                "diagram_highlight": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "explanation",
+                "latex",
+                "diagram_highlight"
+              ]
+            }
+          },
+          "final_answer_latex": {
+            "type": "string"
+          },
+          "final_answer_text": {
+            "type": "string"
+          },
+          "essential_formula_latex": {
+            "type": "string"
+          },
+          "diagram": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "width": {
+                    "type": "number"
+                  },
+                  "height": {
+                    "type": "number"
+                  },
+                  "projection": {
+                    "type": "string",
+                    "enum": [
+                      "2d",
+                      "orthographic",
+                      "oblique"
+                    ]
+                  },
+                  "approximate": {
+                    "type": "boolean"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "objects": {
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "point"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "x": {
+                              "type": "number"
+                            },
+                            "y": {
+                              "type": "number"
+                            },
+                            "label": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "id",
+                            "x",
+                            "y",
+                            "label"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "segment"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "from": {
+                              "type": "string"
+                            },
+                            "to": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "id",
+                            "from",
+                            "to"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "line"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "from": {
+                              "type": "string"
+                            },
+                            "to": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "id",
+                            "from",
+                            "to"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "ray"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "from": {
+                              "type": "string"
+                            },
+                            "to": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "id",
+                            "from",
+                            "to"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "dashed_line"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "from": {
+                              "type": "string"
+                            },
+                            "to": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "id",
+                            "from",
+                            "to"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "hidden_edge"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "from": {
+                              "type": "string"
+                            },
+                            "to": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "id",
+                            "from",
+                            "to"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "highlighted_edge"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "from": {
+                              "type": "string"
+                            },
+                            "to": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "id",
+                            "from",
+                            "to"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "polygon"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "vertices": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "id",
+                            "vertices"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "circle"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "center": {
+                              "type": "string"
+                            },
+                            "radius": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "id",
+                            "center",
+                            "radius"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "arc"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "center": {
+                              "type": "string"
+                            },
+                            "radius_x": {
+                              "type": "number"
+                            },
+                            "radius_y": {
+                              "type": "number"
+                            },
+                            "start_degrees": {
+                              "type": "number"
+                            },
+                            "sweep_degrees": {
+                              "type": "number"
+                            },
+                            "dashed": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "id",
+                            "center",
+                            "radius_x",
+                            "radius_y",
+                            "start_degrees",
+                            "sweep_degrees",
+                            "dashed"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "angle"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "vertex": {
+                              "type": "string"
+                            },
+                            "from": {
+                              "type": "string"
+                            },
+                            "to": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "id",
+                            "vertex",
+                            "from",
+                            "to",
+                            "label"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "right_angle"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "vertex": {
+                              "type": "string"
+                            },
+                            "from": {
+                              "type": "string"
+                            },
+                            "to": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "id",
+                            "vertex",
+                            "from",
+                            "to",
+                            "label"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "label"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "target": {
+                              "type": "string"
+                            },
+                            "text": {
+                              "type": "string"
+                            },
+                            "dx": {
+                              "type": "number"
+                            },
+                            "dy": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "id",
+                            "target",
+                            "text",
+                            "dx",
+                            "dy"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "vertex_label"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "target": {
+                              "type": "string"
+                            },
+                            "text": {
+                              "type": "string"
+                            },
+                            "dx": {
+                              "type": "number"
+                            },
+                            "dy": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "id",
+                            "target",
+                            "text",
+                            "dx",
+                            "dy"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "dimension_label"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "target": {
+                              "type": "string"
+                            },
+                            "text": {
+                              "type": "string"
+                            },
+                            "dx": {
+                              "type": "number"
+                            },
+                            "dy": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "id",
+                            "target",
+                            "text",
+                            "dx",
+                            "dy"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "parallel_mark"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "target": {
+                              "type": "string"
+                            },
+                            "count": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "id",
+                            "target",
+                            "count"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "equal_mark"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "target": {
+                              "type": "string"
+                            },
+                            "count": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "id",
+                            "target",
+                            "count"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "axes"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "origin": {
+                              "type": "string"
+                            },
+                            "x_end": {
+                              "type": "string"
+                            },
+                            "y_end": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "id",
+                            "origin",
+                            "x_end",
+                            "y_end"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "constraints": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "parallel",
+                            "perpendicular",
+                            "equal_length",
+                            "point_on_circle",
+                            "angle_degrees"
+                          ]
+                        },
+                        "first": {
+                          "type": "string"
+                        },
+                        "second": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "given",
+                            "derived"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "first",
+                        "second",
+                        "value",
+                        "source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "width",
+                  "height",
+                  "projection",
+                  "approximate",
+                  "description",
+                  "objects",
+                  "constraints"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "readability": {
+            "type": "string",
+            "enum": [
+              "readable",
+              "partial",
+              "unreadable"
+            ]
+          }
+        },
+        "required": [
+          "question_number",
+          "language",
+          "topic",
+          "problem_statement",
+          "givens",
+          "find",
+          "steps",
+          "final_answer_latex",
+          "final_answer_text",
+          "essential_formula_latex",
+          "diagram",
+          "warnings",
+          "readability"
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "subject",
+    "questions"
+  ]
+}

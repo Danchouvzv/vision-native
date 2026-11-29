@@ -1,0 +1,30 @@
+.gradle/
+.checks/
+.gradle-home/
+**/build/
+local.properties
+.env
+backend/.env
+backend/.env.*.tmp
+backend/node_modules/
+backend/.npm-cache/
+*.jks
+*.keystore
+evidence/private/
+dist/*.apk
+dist/*.aab
+
+# Machine-local state and private material
+.DS_Store
+**/__pycache__/
+*.pyc
+*.pem
+*.key
+.env.*
+!.env.example
+!**/.env.example
+
+# Keep the installable current build; older APKs and source ZIPs stay local.
+!dist/vision-native-debug.apk
+dist/*.zip
+dist/SOURCE_SHA256SUMS

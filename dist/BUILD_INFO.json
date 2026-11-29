@@ -1,0 +1,24 @@
+{
+  "applicationId": "com.visionnative.glasses",
+  "versionName": "0.4.0",
+  "versionCode": 7,
+  "apkSizeBytes": 3542822,
+  "sha256": "80f484b7ca6d4fb47be5a71cd2f46035af10d3940029a5838680dbd6c153efdd",
+  "build": "Kotlin compiler + D8 + AAPT2 + zipalign + apksigner with verified Gradle resources/runtime dependencies",
+  "models": [
+    "gpt-6.2-astra",
+    "gpt-6.2-sol",
+    "gpt-5.4"
+  ],
+  "defaultModel": "gpt-6.2-astra",
+  "analysisReasoning": "high",
+  "visibleVerbosity": "low",
+  "resultTextSp": 19,
+  "controlTextSp": 18,
+  "automatedBehavioralCases": 233,
+  "liveModelTaskAccuracyVerified": false,
+  "microphoneVerifiedOnDevice": false,
+  "speechRecognitionVerifiedOnDevice": false,
+  "followUpVerifiedWithLiveApi": false,
+  "geometryCorrectionVerifiedOnDevice": false
+}

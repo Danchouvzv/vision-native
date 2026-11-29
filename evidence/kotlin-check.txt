@@ -1,0 +1,38 @@
+PASS capture cannot jump directly to analyzing
+PASS camera explicit ready/capture/success path
+PASS analysis requires preflight
+PASS capture and analysis errors recover
+PASS all in-flight states can cancel home
+PASS one key press emits once on up
+PASS long press repeat suppressed
+PASS successive legitimate taps preserved
+PASS canceled and orphan releases ignored
+PASS unknown vendor codes require mapping
+PASS selection wraps and clamps
+PASS retake replaces intended item without duplication
+PASS missing retake target rejected
+PASS limit enforced on append but not replacement
+14 core checks passed
+app/src/main/java/com/visionnative/glasses/ui/MainActivity.kt:70:26: warning: 'setter for systemUiVisibility: Int' is deprecated. Deprecated in Java
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                         ^
+app/src/main/java/com/visionnative/glasses/ui/MainActivity.kt:70:52: warning: 'SYSTEM_UI_FLAG_FULLSCREEN: Int' is deprecated. Deprecated in Java
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                                   ^
+app/src/main/java/com/visionnative/glasses/ui/MainActivity.kt:70:86: warning: 'SYSTEM_UI_FLAG_HIDE_NAVIGATION: Int' is deprecated. Deprecated in Java
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                                                                     ^
+app/src/main/java/com/visionnative/glasses/ui/MainActivity.kt:70:125: warning: 'SYSTEM_UI_FLAG_IMMERSIVE_STICKY: Int' is deprecated. Deprecated in Java
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                                                                                                            ^
+app/src/main/java/com/visionnative/glasses/ui/MainActivity.kt:311:15: warning: 'onRequestPermissionsResult(Int, Array<(out) String!>, IntArray): Unit' is deprecated. Deprecated in Java
+        super.onRequestPermissionsResult(code, permissions, grants)
+              ^
+app/src/androidTest/java/com/visionnative/glasses/AnalysisContractTest.kt:3:21: warning: 'AndroidTestCase' is deprecated. Deprecated in Java
+import android.test.AndroidTestCase
+                    ^
+app/src/androidTest/java/com/visionnative/glasses/PhotoStoreTest.kt:4:21: warning: 'AndroidTestCase' is deprecated. Deprecated in Java
+import android.test.AndroidTestCase
+                    ^
+PASS Android Kotlin source compilation against cached SDK/AARs (JVM 17 check only, NOT APK/AGP validation)
+PASS Android instrumentation test source compilation (NOT instrumentation execution)

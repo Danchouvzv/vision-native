@@ -1,0 +1,319 @@
+package com.visionnative.glasses.session
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
+import com.visionnative.glasses.model.*
+import com.visionnative.glasses.network.OpenAiClient
+import com.visionnative.glasses.ai.*
+import com.visionnative.glasses.math.*
+import com.visionnative.glasses.network.ServiceFailure
+import com.visionnative.glasses.network.OpenAiConnectivityProbe
+import com.visionnative.glasses.photos.PhotoStore
+import com.visionnative.glasses.util.Diagnostics
+import kotlinx.coroutines.*
+import com.visionnative.glasses.voice.*
+import java.util.UUID
+
+class SessionViewModel(application: Application) : AndroidViewModel(application) {
+    val store = PhotoStore(application.filesDir)
+    val vault = CredentialVault(application)
+    val aiSettings = AiSettings(application)
+    private val ai = OpenAiClient(application, vault)
+    private val provisioner = CredentialProvisioner(vault)
+    private var analysisPhotos = emptyList<Photo>()
+    var mathDemo = false; private set
+    var lastUsage: ApiUsage? = null; private set
+    private val conversations=ConversationStore(application)
+    private val viewPrefs=application.getSharedPreferences("tutor-view",0)
+    var conversation:ConversationSession?=null;private set
+    private val followCache=mutableMapOf<String,FollowUpAnswer>()
+    var activeTurnId:String?=null;private set
+    var selectedQuestion=0;private set
+    val currentFollowUp get()=activeTurnId?.let{followCache[it]}
+    val answerLabel get()=if(mathDemo)"LOCAL DEMO — NOT AI" else "Q${conversation?.let{ConversationRules.questionNumber(it,selectedQuestion)} ?: state.mathematics?.questions?.getOrNull(selectedQuestion)?.number ?: "1"} | "+(activeTurnId?.let{id->"FOLLOW-UP ${conversation?.turns?.indexOfFirst{it.id==id}?.plus(1)}"} ?: "ORIGINAL ANSWER")
+    val displayedMath: MathDocument? get() = if(mathDemo)MathDemo.document else if(activeTurnId!=null)currentFollowUp?.math else state.mathematics
+    val displayedText: String get() = if(mathDemo)MathDemo.document.readableText()else currentFollowUp?.let{listOf(it.explanation,it.answerText,it.math?.readableText().orEmpty(),if(it.requiresVisualReview)"REATTACH PHOTO TO CHECK: ${it.visualReason}" else "").filter{part->part.isNotBlank()}.joinToString("\n\n")} ?: state.result
+    var transcript="";private set
+    var transcriptionUsage:String?=null;private set
+    var attachVoicePhotos=false;private set
+    var voiceLanguage="auto";private set
+    var voiceForceAudio=false;private set
+    private var draftSessionId:String?=null
+    private var draftQuestion=0
+    private var draftParent:String?=null
+    private val transcriptGate=TranscriptGate()
+    private val voiceScreens=setOf(Screen.VOICE_READY,Screen.VOICE_LISTENING,Screen.VOICE_PROCESSING,Screen.VOICE_CONFIRMATION,Screen.VOICE_THINKING,Screen.VOICE_ERROR)
+    private fun rememberView(){viewPrefs.edit().putString("session",conversation?.id).putInt("question",selectedQuestion).putString("turn",activeTurnId).apply()}
+    val viewedDiagram:com.visionnative.glasses.geometry.GeometryScene? get(){
+        val c=conversation ?: return state.mathematics?.questions?.getOrNull(selectedQuestion)?.scene
+        val revised=ConversationRules.ancestry(c,selectedQuestion,activeTurnId).asReversed().firstNotNullOfOrNull{followCache[it.id]?.takeIf{a->a.kind=="diagram_update"}?.math?.questions?.singleOrNull()?.scene}
+        return revised ?: state.mathematics?.questions?.getOrNull(selectedQuestion)?.scene
+    }
+    val displayedUsage:String get(){val turn=conversation?.turns?.firstOrNull{it.id==activeTurnId};return listOf(turn?.transcriptionUsage ?: "Transcription usage unavailable / system recognition.",MathUsage.display(turn?.responseUsage ?: lastUsage)).joinToString("\n")}
+    val diagramVersionLabel:String get(){
+        val c=conversation ?: return "ORIGINAL DIAGRAM"
+        val revised=ConversationRules.ancestry(c,selectedQuestion,activeTurnId).lastOrNull{followCache[it.id]?.kind=="diagram_update"}
+        return if(revised==null)"ORIGINAL DIAGRAM" else "REVISED DIAGRAM — FOLLOW-UP ${c.turns.indexOf(revised)+1} / ORIGINAL KEPT"
+    }
+    fun selectQuestion(index:Int){if(activeTurnId==null&&!mathDemo){selectedQuestion=index;rememberView()}}
+    private fun invalidateConversation(){conversation=null;activeTurnId=null;selectedQuestion=0;followCache.clear();runCatching{conversations.delete()}}
+
+    fun showMathDemo() { mathDemo=true;move(Screen.MATH_RESULT,"LOCAL DEMO — NOT AI OUTPUT") }
+    fun setSubject(value:LearningSubject) { aiSettings.subject=value;message("SUBJECT: ${value.title}\nModel: ${aiSettings.currentModel}") }
+    fun showSavedResult() { move(if(displayedMath!=null)Screen.MATH_RESULT else Screen.RESULT) }
+    private val openAiProbe = OpenAiConnectivityProbe(application)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val mutable = MutableLiveData(UiState())
+    val ui: LiveData<UiState> = mutable
+    val state: UiState get() = mutable.value!!
+    private val machine = StateMachine()
+    private var operation: Job? = null
+    private var storageBusy = false
+    var replacement: String? = null
+        private set
+    init {
+        scope.launch {
+            try {
+                val restored = withContext(Dispatchers.IO) { val loaded=store.load(); runCatching{WaveRecorder.cleanup(getApplication())}; val math=runCatching { MathSavedResult.decode(loaded.second) }.getOrNull();
+                    conversation=runCatching{conversations.load()?.takeIf{ConversationRules.matches(it,loaded.first,loaded.second)}}.getOrNull()
+                    if(conversation==null&&loaded.second.isNotBlank()&&loaded.first.isNotEmpty()){
+                        conversation=runCatching{ConversationRules.create(if(math!=null)aiSettings.subject.takeIf{it.isMath} ?: LearningSubject.MATHEMATICS else LearningSubject.GENERAL,loaded.first,loaded.second,aiSettings.currentModel,null)}.getOrNull()
+                        conversation?.let{runCatching{conversations.save(it)}}
+                    }
+                    conversation?.let{c->c.turns.forEach{followCache[it.id]=FollowUpContract.parse(it.response,it.questionIndex,ConversationRules.questionNumber(c,it.questionIndex))}
+                        if(viewPrefs.getString("session",null)==c.id){selectedQuestion=viewPrefs.getInt("question",0).coerceIn(0,ConversationRules.questionCount(c)-1);activeTurnId=viewPrefs.getString("turn",null)?.takeIf{id->c.turns.any{it.id==id&&it.questionIndex==selectedQuestion}}}}
+                    Triple(loaded.first,if(loaded.second.startsWith(MathSavedResult.PREFIX))math?.readableText() ?: "SAVED MATH UNREADABLE — PHOTOS KEPT" else loaded.second,math) }
+                mutable.value=state.copy(photos=restored.first,result=restored.second,mathematics=restored.third,loaded=true,message="${restored.first.size} PHOTOS SAVED")
+            }
+            catch (e: Exception) { mutable.value = state.copy(message = "SESSION READ ERROR — preserve files and collect logs", loaded = false); Diagnostics.event("SESSION_READ_FAILED", e.javaClass.simpleName) }
+        }
+    }
+    fun move(screen: Screen, message: String = "") {
+        if (storageBusy) return
+        if(screen!=Screen.MATH_RESULT&&screen!=Screen.RESULT)mathDemo=false
+        if (state.screen == Screen.API_KEY_SETTINGS && screen != Screen.API_KEY_SETTINGS) provisioner.close()
+        if (!machine.move(screen)) { Diagnostics.event("TRANSITION_REJECTED", "from=${state.screen} to=$screen"); return }
+        mutable.value = state.copy(screen = screen, message = message)
+    }
+    fun beginCamera(id: String? = null): Boolean {
+        if (!state.loaded || storageBusy || state.screen in setOf(Screen.ANALYZING, Screen.NETWORK_CHECK)) return false
+        if (id == null && state.photos.size >= com.visionnative.glasses.BuildConfig.MAX_PHOTOS) { message("PHOTO LIMIT REACHED — delete or retake"); return false }
+        replacement = id
+        move(Screen.CAMERA_OPENING, "OPENING CAMERA…")
+        return state.screen == Screen.CAMERA_OPENING
+    }
+    fun cameraReady(message: String) { if (state.screen == Screen.CAMERA_OPENING) move(Screen.CAMERA_READY, message) }
+    fun captureStarted(): Boolean { if (state.screen != Screen.CAMERA_READY || storageBusy) return false; move(Screen.CAPTURING, "CAPTURING…"); return true }
+    fun cameraError(reason: String) {
+        if (storageBusy || state.screen !in setOf(Screen.CAMERA_OPENING, Screen.CAMERA_READY, Screen.CAPTURING)) return
+        Diagnostics.event("VN_CAPTURE_FAILED", reason.take(120)); Diagnostics.event("CAPTURE_FAILURE")
+        move(Screen.CAPTURE_ERROR, reason)
+    }
+    suspend fun saveCapture(bytes: ByteArray) {
+        // The short disk transaction runs to completion even if the camera Activity is destroyed.
+        storageBusy = true
+        try {
+            withContext(NonCancellable) {
+                val photos = withContext(Dispatchers.IO) { store.save(bytes, replacement).also{invalidateConversation()} }
+                mutable.value = state.copy(photos = photos, result = "", mathematics = null, selectedPhoto = state.selectedPhoto.coerceIn(0, photos.lastIndex.coerceAtLeast(0)))
+                storageBusy = false
+                move(Screen.CAPTURE_SUCCESS, "${photos.size} PHOTO${if (photos.size == 1) "" else "S"} SAVED")
+                Diagnostics.event("CAPTURE_SUCCESS", "count=${photos.size}")
+                move(Screen.HOME, state.message)
+            }
+        } catch (e: Exception) { storageBusy = false; cameraError("SAVE FAILED — ${e.javaClass.simpleName}") }
+        finally { storageBusy = false; replacement = null }
+    }
+    fun selectPhoto(index: Int) { if (state.photos.isEmpty()) return; mutable.value = state.copy(selectedPhoto = index.coerceIn(0, state.photos.lastIndex)); move(Screen.PHOTO_DETAIL) }
+    fun deleteSelected() = mutate { store.delete(state.photos[state.selectedPhoto].id) }
+    fun restart() = mutate { store.restart() }
+    private fun mutate(action: () -> List<Photo>) {
+        if (storageBusy || !state.loaded) return
+        storageBusy = true
+        scope.launch {
+            try { val photos = withContext(Dispatchers.IO) { action().also{invalidateConversation()} }; mutable.value = state.copy(photos = photos, result = "", mathematics = null, selectedPhoto = 0); storageBusy = false; move(Screen.HOME, "${photos.size} PHOTOS SAVED") }
+            catch (e: Exception) { message("STORAGE ERROR — ${e.javaClass.simpleName}") }
+            finally { storageBusy = false }
+        }
+    }
+    fun message(text: String) { mutable.value = state.copy(message = text) }
+    fun checkOpenAi() {
+        if (operation?.isActive == true || storageBusy) return
+        move(Screen.OPENAI_DIAGNOSTICS, "CHECKING api.openai.com…\nDNS / TLS / HTTPS — up to 15 seconds\nNO KEY OR PHOTOS SENT")
+        if (state.screen != Screen.OPENAI_DIAGNOSTICS) return
+        operation = scope.launch {
+            try { message(openAiProbe.run().display()) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { message("OPENAI CHECK FAILED — RETRY / BACK") }
+        }
+    }
+    fun openKeySettings() { move(Screen.API_KEY_SETTINGS, "API KEY: ${if (vault.hasKey()) "STORED (ENCRYPTED)" else "NOT SET"}\nThe full key is never displayed.") }
+    fun startProvisioning() {
+        if (state.screen != Screen.API_KEY_SETTINGS || operation?.isActive == true) return
+        try {
+            val code = provisioner.start(scope) { status -> if (state.screen == Screen.API_KEY_SETTINGS) message(status) }
+            message("USB SETUP CODE: $code\nExpires in 120 seconds.\nRun scripts/provision-api-key.py on your Mac.\nThe API key is entered privately there.")
+        } catch (_: Exception) { message("USB SETUP UNAVAILABLE — RETRY") }
+    }
+    fun stopProvisioning() { provisioner.close(); if (state.screen == Screen.API_KEY_SETTINGS) message("USB WINDOW CLOSED — KEY ${if (vault.hasKey()) "STORED" else "NOT SET"}") }
+    fun deleteCredential() {
+        if (operation?.isActive == true) return
+        provisioner.close()
+        operation = scope.launch {
+            try { withContext(Dispatchers.IO) { vault.delete() }; move(Screen.API_KEY_SETTINGS, "API KEY DELETED — PHOTOS KEPT") }
+            catch (e: ServiceFailure) { move(Screen.API_KEY_SETTINGS, e.message ?: "KEY DELETE FAILED") }
+        }
+    }
+    fun setModel(model: String) {
+        try { aiSettings.currentModel = model; message("MODEL: ${aiSettings.currentModel}") }
+        catch (_: Exception) { message("MODEL SETTING FAILED — RETRY") }
+    }
+    fun openAiConnectionTest() { move(Screen.AI_CONNECTION_TEST, "AI CONNECTION TEST\nModel: ${aiSettings.currentModel}\nRUN TEST sends a short text-only Responses request using your key.\nUses API quota. No photos are sent.") }
+    fun runAiConnectionTest() {
+        if (state.screen != Screen.AI_CONNECTION_TEST || operation?.isActive == true) return
+        message("TESTING OPENAI WITH SAVED KEY…\nNO PHOTOS SENT — limit 45 seconds")
+        operation = scope.launch {
+            try {
+                val reply = withTimeout(45_000) { ai.test(aiSettings.currentModel) }
+                message("AI TEST SUCCEEDED\nActual API text:\n${reply.answer.take(160)}\nNo photos sent.")
+            } catch (_: TimeoutCancellationException) { message("AI TEST TIMEOUT — RETRY / BACK") }
+            catch (e: CancellationException) { throw e }
+            catch (e: ServiceFailure) { message(e.message ?: "AI TEST FAILED"); Diagnostics.event("AI_REQUEST_FAILED", "code=${e.code} credentialTest=true") }
+            catch (_: Exception) { message("AI TEST FAILED — RETRY / BACK") }
+        }
+    }
+    /** Analyze All prepares a confirmation screen; it performs no HTTP request. */
+    fun analyze() {
+        if (!state.loaded || storageBusy || operation?.isActive == true || state.photos.isEmpty()) { message("Capture a photo before analysis"); return }
+        analysisPhotos = state.photos.toList()
+        move(Screen.ANALYSIS_CONFIRMATION, "SEND ${analysisPhotos.size} SAVED PHOTO${if (analysisPhotos.size == 1) "" else "S"} TO OPENAI?\nModel: ${aiSettings.currentModel}\nUses your API quota. Photos stay on the glasses.")
+    }
+    fun confirmAnalysis() {
+        if (state.screen != Screen.ANALYSIS_CONFIRMATION || operation?.isActive == true || storageBusy) return
+        val photos = analysisPhotos.toList()
+        if (photos.isEmpty() || photos.map { it.id } != state.photos.map { it.id }) { back(); message("PHOTOS CHANGED — SELECT ANALYZE AGAIN"); return }
+        move(Screen.NETWORK_CHECK, "CHECKING NETWORK AND SAVED KEY…")
+        if (state.screen != Screen.NETWORK_CHECK) return
+        operation = scope.launch {
+            try {
+                withTimeout(180_000) {
+                    if (!ai.connected()) throw ServiceFailure("NO_NETWORK", "NO NETWORK — PHOTOS SAVED")
+                    if (!vault.hasKey()) throw ServiceFailure("KEY_MISSING", "API KEY NOT SET — OPEN API KEY SETTINGS")
+                    move(Screen.ANALYZING, "ANALYZING ${photos.size} PHOTO${if (photos.size == 1) "" else "S"}…\nBACK: CANCEL — limit 180 seconds")
+                    val subject=aiSettings.subject
+                    val reply = ai.analyze(photos, store, aiSettings.currentModel,subject)
+                    val math=if(subject.isMath && !reply.refused)withContext(Dispatchers.IO){try { MathContract.parse(reply.answer) }catch(_:Exception){throw ServiceFailure("MATH_FORMAT","MATH RESPONSE INVALID — PHOTOS KEPT — RETRY OR SELECT GENERAL")}}else null
+                    val persisted=if(math!=null)MathSavedResult.PREFIX+reply.answer else reply.answer
+                    val readable=math?.readableText() ?: reply.answer
+                    lastUsage=reply.usage
+                    storageBusy = true
+                    try {
+                        withContext(NonCancellable) {
+                            withContext(Dispatchers.IO) { store.saveAnswer(persisted)
+                                val c=ConversationRules.create(subject,photos,persisted,aiSettings.currentModel,reply.requestId)
+                                runCatching{conversations.save(c)};conversation=c;followCache.clear();activeTurnId=null;selectedQuestion=0
+                            }
+                            rememberView()
+                            mutable.value = state.copy(result = readable,mathematics = math)
+                            storageBusy = false
+                            move(if(math!=null)Screen.MATH_RESULT else Screen.RESULT, "ANALYSIS COMPLETE")
+                        }
+                    } finally { storageBusy = false }
+                }
+            } catch (_: TimeoutCancellationException) { failAnalysis("ANALYSIS TIMEOUT — RETRY / BACK", "TIMEOUT") }
+            catch (e: CancellationException) { throw e }
+            catch (e: ServiceFailure) { failAnalysis(e.message ?: "OPENAI REQUEST FAILED", e.code) }
+            catch (_: Exception) { failAnalysis("ANALYSIS FAILED — PHOTOS SAVED — RETRY / BACK", "LOCAL_FAILURE") }
+        }
+    }
+    fun openVoice(){
+        if(mathDemo||state.result.isBlank()||operation?.isActive==true||storageBusy){message("OPEN A SAVED REAL ANSWER BEFORE ASKING BY VOICE");return}
+        if(conversation==null){
+            operation=scope.launch{try{conversation=withContext(Dispatchers.IO){val saved=store.load();ConversationRules.create(if(state.mathematics!=null)aiSettings.subject.takeIf{it.isMath} ?: LearningSubject.MATHEMATICS else LearningSubject.GENERAL,saved.first,saved.second,aiSettings.currentModel,null).also{conversations.save(it)}};prepareVoice()}
+                catch(_:Exception){message("CONVERSATION SAVE FAILED — ORIGINAL PHOTOS KEPT")}}
+            return
+        }
+        prepareVoice()
+    }
+    private fun prepareVoice(){
+        draftSessionId=conversation!!.id;draftQuestion=selectedQuestion;draftParent=activeTurnId
+        transcript="";transcriptionUsage=null;attachVoicePhotos=false;transcriptGate.cancel()
+        move(Screen.VOICE_READY,"TAP TO SPEAK\n$answerLabel\nSpeech is transcribed first. You confirm the text before asking AI.\nOpenAI audio mode uploads only the short recording; system recognition may use its provider.")
+    }
+    fun setVoiceLanguage(){val languages=listOf("auto","ru-RU","kk-KZ","en-US");voiceLanguage=languages[(languages.indexOf(voiceLanguage)+1)%languages.size];message("VOICE LANGUAGE: $voiceLanguage\nThis does not translate your transcript.")}
+    fun toggleVoiceAudio(){voiceForceAudio=!voiceForceAudio;message(if(voiceForceAudio)"OPENAI AUDIO: ON\nTap to record, then STOP. Short WAV is sent to transcription only; tutor waits for confirmation." else "SYSTEM / ON-DEVICE FIRST; OPENAI AUDIO IF UNAVAILABLE")}
+    fun voiceListening():Boolean {
+        if(state.screen!=Screen.VOICE_READY||operation?.isActive==true||storageBusy)return false
+        transcriptGate.listen();move(Screen.VOICE_LISTENING,"● LISTENING — MICROPHONE ON\nTAP STOP WHEN FINISHED\nMaximum 25 seconds (system service deadline 30s)")
+        return state.screen==Screen.VOICE_LISTENING
+    }
+    fun voiceProcessing(){if(state.screen==Screen.VOICE_LISTENING){transcriptGate.processing();move(Screen.VOICE_PROCESSING,"PROCESSING AUDIO — UP TO 55 SECONDS\nNo tutor question sent yet. BACK cancels.")}}
+    fun voiceTranscript(reply:TranscriptionReply){
+        if(state.screen !in setOf(Screen.VOICE_LISTENING,Screen.VOICE_PROCESSING))return
+        try{transcriptGate.transcript(reply.text);transcript=transcriptGate.text;transcriptionUsage=reply.usage;Diagnostics.event("VOICE_TRANSCRIPT_READY","characters=${transcript.length}");move(Screen.VOICE_CONFIRMATION,"TRANSCRIPT READY — WAITING FOR CONFIRMATION\nYOUR QUESTION:\n$transcript\n\n$answerLabel")}
+        catch(_:Exception){voiceError("EMPTY TRANSCRIPT — RETRY VOICE")}
+    }
+    suspend fun transcribeClip(clip:RecordedClip){
+        try{val reply=withTimeout(55_000){ai.transcribe(clip.file)};voiceTranscript(reply)}
+        catch(e:CancellationException){if(e is TimeoutCancellationException)voiceError("TRANSCRIPTION TIMEOUT — RETRY VOICE")else throw e}
+        catch(e:ServiceFailure){voiceError(e.message ?: "TRANSCRIPTION FAILED — RETRY")}
+        catch(_:Exception){voiceError("TRANSCRIPTION FAILED — RETRY VOICE")}
+        finally{clip.file.delete()}
+    }
+    fun voiceError(text:String){if(state.screen !in voiceScreens)return;transcriptGate.error();move(Screen.VOICE_ERROR,text)}
+    fun retryVoice(){if(state.screen !in setOf(Screen.VOICE_ERROR,Screen.VOICE_CONFIRMATION))return;transcript="";transcriptionUsage=null;attachVoicePhotos=false;transcriptGate.cancel();move(Screen.VOICE_READY,"TAP TO SPEAK — $answerLabel")}
+    fun toggleVoicePhotos(){if(state.screen==Screen.VOICE_CONFIRMATION){attachVoicePhotos=!attachVoicePhotos;message("YOUR QUESTION:\n$transcript\nATTACH ALL ${state.photos.size} ORIGINAL PHOTOS: $attachVoicePhotos\nUploads sampled copies only when you select SEND.")}}
+    fun cancelVoice(){
+        if(storageBusy)return
+        operation?.cancel();operation=null;transcriptGate.cancel();transcript="";attachVoicePhotos=false
+        move(if(displayedMath!=null)Screen.MATH_RESULT else Screen.RESULT,"ANSWER READY — VOICE CANCELLED")
+    }
+    fun interruptVoice(){if(state.screen in setOf(Screen.VOICE_LISTENING,Screen.VOICE_PROCESSING,Screen.VOICE_THINKING)){operation?.cancel();operation=null;voiceError("VOICE INTERRUPTED — MICROPHONE CLOSED — RETRY")}}
+    fun sendFollowUp(){
+        if(state.screen!=Screen.VOICE_CONFIRMATION||operation?.isActive==true||storageBusy)return
+        val c=conversation ?: return
+        if(c.id!=draftSessionId||c.turns.size>=ConversationRules.MAX_TURNS){voiceError("CONVERSATION CHANGED OR HISTORY LIMIT REACHED — DELETE HISTORY TO START AGAIN");return}
+        val text=runCatching{transcriptGate.send()}.getOrElse{return}
+        val index=draftQuestion;val parent=draftParent;val attach=attachVoicePhotos;val model=aiSettings.currentModel
+        Diagnostics.event("VOICE_QUESTION_CONFIRMED","questionIndex=$index attachPhotos=$attach historyTurns=${c.turns.size}")
+        move(Screen.VOICE_THINKING,"AI THINKING — Q${ConversationRules.questionNumber(c,index)}\nOriginal context included. ${if(attach)"${c.photos.size} PHOTOS ATTACHED" else "NO PHOTOS RESENT"}\nBACK: CANCEL — limit 180 seconds")
+        operation=scope.launch{
+            try{withTimeout(180_000){
+                val reply=ai.followUp(c,index,parent,text,model,store,attach)
+                if(reply.refused)throw ServiceFailure("FOLLOWUP_DECLINED","AI DID NOT RETURN A FOLLOW-UP — ORIGINAL KEPT")
+                val parsed=withContext(Dispatchers.IO){try{FollowUpContract.parse(reply.answer,index,ConversationRules.questionNumber(c,index))}catch(_:Exception){throw ServiceFailure("FOLLOWUP_FORMAT","FOLLOW-UP FORMAT INVALID — ORIGINAL ANSWER / DIAGRAM KEPT")}}
+                val turn=FollowUpTurn(UUID.randomUUID().toString(),index,parent,text,reply.answer,model,reply.requestId,transcriptionUsage,reply.usage)
+                storageBusy=true
+                try{withContext(NonCancellable){
+                    val next=withContext(Dispatchers.IO){ConversationRules.append(c,turn).also{conversations.save(it)}}
+                    Diagnostics.event("FOLLOWUP_RESPONSE_RECEIVED","questionIndex=$index kind=${parsed.kind} hasMath=${parsed.math!=null}")
+                    conversation=next;followCache[turn.id]=parsed;activeTurnId=turn.id;selectedQuestion=index;lastUsage=reply.usage;rememberView();storageBusy=false
+                    move(if(parsed.math!=null)Screen.MATH_RESULT else Screen.RESULT,"FOLLOW-UP ANSWER${if(parsed.kind=="correction")" — CORRECTION" else if(parsed.kind=="diagram_update")" — REVISED DIAGRAM / ORIGINAL KEPT" else ""}")
+                }}finally{storageBusy=false}
+            }}catch(e:CancellationException){if(e is TimeoutCancellationException)voiceError("FOLLOW-UP TIMEOUT — TRANSCRIPT KEPT — RETRY")else throw e}
+            catch(e:ServiceFailure){voiceError(e.message ?: "FOLLOW-UP FAILED — ORIGINAL KEPT")}
+            catch(_:Exception){voiceError("FOLLOW-UP SAVE / REQUEST FAILED — ORIGINAL KEPT")}
+        }
+    }
+    fun retryConfirmedTranscript(){if(state.screen==Screen.VOICE_ERROR&&TranscriptRules.valid(transcript)){transcriptGate.cancel();transcriptGate.listen();transcriptGate.transcript(transcript);move(Screen.VOICE_CONFIRMATION,"REVIEW AGAIN BEFORE SENDING:\n$transcript")}}
+    fun navigateAnswer(delta:Int){val c=conversation ?: return;val ids=listOf<String?>(null)+c.turns.filter{it.questionIndex==selectedQuestion}.map{it.id};val index=ids.indexOf(activeTurnId).coerceAtLeast(0);showTurn(ids[(index+delta).coerceIn(0,ids.lastIndex)])}
+    fun history(){move(Screen.CONVERSATION_HISTORY,"$answerLabel\nORIGINAL AND REVISED ANSWERS ARE KEPT SEPARATELY")}
+    fun showTurn(id:String?){
+        val c=conversation ?: run{cancelVoice();return}
+        val turn=id?.let{key->c.turns.firstOrNull{it.id==key}};if(id!=null&&turn==null)return
+        activeTurnId=turn?.id;if(turn!=null)selectedQuestion=turn.questionIndex
+        mathDemo=false;lastUsage=turn?.responseUsage;rememberView()
+        move(if(displayedMath!=null)Screen.MATH_RESULT else Screen.RESULT,answerLabel)
+    }
+    fun deleteConversation(){
+        if(operation?.isActive==true||storageBusy)return
+        storageBusy=true;scope.launch{try{withContext(Dispatchers.IO){conversations.delete();WaveRecorder.cleanup(getApplication())};conversation=null;activeTurnId=null;followCache.clear();selectedQuestion=0;storageBusy=false;move(if(state.mathematics!=null)Screen.MATH_RESULT else Screen.RESULT,"CONVERSATION DELETED — ORIGINAL ANSWER AND PHOTOS KEPT")}
+        catch(_:Exception){message("CONVERSATION DELETE FAILED — RETRY")}finally{storageBusy=false}}
+    }
+    fun clearAudioFiles(){scope.launch{try{withContext(Dispatchers.IO){WaveRecorder.cleanup(getApplication())};message("TEMPORARY AUDIO DELETED")}catch(_:Exception){message("TEMPORARY AUDIO CLEANUP FAILED — RETRY")}}}
+    private fun failAnalysis(message: String, code: String) { Diagnostics.event("AI_REQUEST_FAILED", "code=$code"); move(Screen.ANALYSIS_ERROR, message) }
+    fun back() { if (storageBusy) return; provisioner.close(); operation?.cancel(); operation = null; move(Screen.HOME, "${state.photos.size} PHOTOS SAVED") }
+    override fun onCleared() { provisioner.close(); scope.cancel(); super.onCleared() }
+}

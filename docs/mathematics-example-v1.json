@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "subject": "mathematics",
+  "questions": [
+    {
+      "question_number": "2",
+      "language": "kk",
+      "topic": "geometry",
+      "problem_statement": "AB = 6 см, BC = 8 см, бұрыш B = 90°. AC табыңыз.",
+      "givens": [
+        "AB = 6 см",
+        "BC = 8 см"
+      ],
+      "find": "AC",
+      "steps": [
+        {
+          "id": 1,
+          "explanation": "Пифагор теоремасы.",
+          "latex": "AC=\\sqrt{6^2+8^2}=10",
+          "diagram_highlight": []
+        }
+      ],
+      "final_answer_latex": "AC=10\\text{ см}",
+      "final_answer_text": "AC = 10 см",
+      "essential_formula_latex": "AC^2=AB^2+BC^2",
+      "diagram": {
+        "width": 100,
+        "height": 100,
+        "projection": "2d",
+        "approximate": false,
+        "description": "6–8–10 reference",
+        "objects": [
+          {
+            "type": "point",
+            "id": "A",
+            "x": 15,
+            "y": 20,
+            "label": "A"
+          },
+          {
+            "type": "point",
+            "id": "B",
+            "x": 15,
+            "y": 80,
+            "label": "B"
+          },
+          {
+            "type": "point",
+            "id": "C",
+            "x": 95,
+            "y": 80,
+            "label": "C"
+          },
+          {
+            "type": "segment",
+            "id": "AB",
+            "from": "A",
+            "to": "B"
+          },
+          {
+            "type": "segment",
+            "id": "BC",
+            "from": "B",
+            "to": "C"
+          },
+          {
+            "type": "segment",
+            "id": "AC",
+            "from": "A",
+            "to": "C"
+          },
+          {
+            "type": "right_angle",
+            "id": "rightB",
+            "vertex": "B",
+            "from": "A",
+            "to": "C",
+            "label": null
+          }
+        ],
+        "constraints": [
+          {
+            "type": "perpendicular",
+            "first": "AB",
+            "second": "BC",
+            "value": null,
+            "source": "given"
+          }
+        ]
+      },
+      "warnings": [],
+      "readability": "readable"
+    }
+  ]
+}

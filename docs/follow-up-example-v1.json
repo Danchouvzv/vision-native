@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "question_index": 0,
+  "kind": "explanation",
+  "explanation": "Step two substitutes the given lengths 6 and 8 into the theorem.",
+  "answer_text": "The square root of 36 + 64 is 10 cm.",
+  "mathematics": {
+    "schema_version": 1,
+    "subject": "mathematics",
+    "questions": [
+      {
+        "question_number": "2",
+        "language": "en",
+        "topic": "geometry",
+        "problem_statement": "AB = 6 cm, BC = 8 cm, angle B = 90 degrees. Find AC.",
+        "givens": [
+          "AB = 6 cm",
+          "BC = 8 cm"
+        ],
+        "find": "AC",
+        "steps": [
+          {
+            "id": 1,
+            "explanation": "Use the Pythagorean theorem.",
+            "latex": "AC^2=AB^2+BC^2",
+            "diagram_highlight": []
+          },
+          {
+            "id": 2,
+            "explanation": "Substitute 6 and 8.",
+            "latex": "AC=\\sqrt{6^2+8^2}=10",
+            "diagram_highlight": []
+          }
+        ],
+        "final_answer_latex": "AC=10\\text{ cm}",
+        "final_answer_text": "AC = 10 cm",
+        "essential_formula_latex": "a^2+b^2=c^2",
+        "diagram": null,
+        "warnings": [],
+        "readability": "readable"
+      }
+    ]
+  },
+  "requires_visual_review": false,
+  "visual_reason": ""
+}

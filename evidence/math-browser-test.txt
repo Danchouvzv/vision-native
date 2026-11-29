@@ -1,0 +1,3 @@
+[1127/123609.778192:ERROR:base/power_monitor/thermal_state_observer_mac.mm:122] ThermalStateObserverMac unable to register to power notifications. Result: 9
+[1127/123609.783238:ERROR:net/dns/dns_config_service_posix.cc:139] DNS config watch failed to start.
+[1127/123609.785379:WARNING:net/dns/dns_config_service_posix.cc:198] Failed to read DnsConfig.

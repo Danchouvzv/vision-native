@@ -1,0 +1,16 @@
+{
+  "evidenceSource": "user-provided actual physical-device diagnostic; not agent-observed ADB output",
+  "device": "RG-glasses",
+  "androidApi": 32,
+  "transport": "WIFI",
+  "internetCapability": true,
+  "validatedNetwork": true,
+  "dnsResolved": true,
+  "tlsEstablished": true,
+  "httpStatus": 401,
+  "connectivityProven": true,
+  "durationMs": 872,
+  "credentialsSent": false,
+  "endpoint": "https://api.openai.com/v1/models",
+  "authenticatedResponsesVerified": false
+}

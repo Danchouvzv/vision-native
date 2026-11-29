@@ -1,0 +1,3 @@
+Original classes: 3893 Updated classes: 3895
+Removed classes: ['Lcom/visionnative/glasses/ui/MainActivity$render$39$1;', 'Lcom/visionnative/glasses/ui/MainActivity$render$40;', 'Lcom/visionnative/glasses/ui/MainActivity$render$44$1;', 'Lcom/visionnative/glasses/ui/MainActivity$render$45;']
+PASS runtime classes, added navigation gate, unchanged resources, ZIP CRC and pinned SHA256

@@ -1,0 +1,7 @@
+PASS real signed APK 0.2.1 (5), ZIP/DEX, approved model and task-prompt markers
+PASS no old model/backend/fixture answer/project-key literal packaged
+PASS same original signer, preserved Camera2/PhotoStore/NavigationGate sources, and pinned SHA256
+APK size: 2451199 bytes
+SHA256: 6b4cec31d172539e98b1e895011b8099fe5d4905e4b56be6d1487709f23234b0
+76 relevant automated cases: 68 Kotlin + 8 unchanged USB helper tests
+New model access, live task accuracy and reduced optical font readability require real-device testing

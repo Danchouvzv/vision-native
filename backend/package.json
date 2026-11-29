@@ -1,0 +1,14 @@
+{
+  "name": "vision-native-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.0.0" },
+  "scripts": {
+    "start": "node --env-file=.env src/server.ts",
+    "test": "node --test test/*.test.ts",
+    "check": "node --check src/core.ts && node --check src/server.ts && node --check src/check-ai.ts",
+    "check:ai": "node --env-file=.env src/check-ai.ts"
+  },
+  "dependencies": { "openai": "7.62.0", "jpeg-js": "0.4.4" }
+}

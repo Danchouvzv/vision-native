@@ -1,0 +1,2 @@
+PASS real APK ZIP/DEX, probe UI/endpoint/metadata markers, prior capture/swipe markers, no project key literal
+PASS pinned SHA256; actual device execution remains BLOCKED

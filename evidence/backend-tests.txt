@@ -1,0 +1,59 @@
+
+> vision-native-backend@0.1.0 test
+> node --test test/*.test.ts
+
+✔ contract contains the exact Android response fields (2.081459ms)
+✔ error contract contains no successful answer (0.117042ms)
+✔ JPEG frame dimensions parsed before decoding (0.130125ms)
+✔ malformed markers rejected (0.238792ms)
+✔ header truncation rejected (0.092917ms)
+✔ huge pixel dimensions rejected before decoder (0.085958ms)
+✔ empty collection rejected (0.108167ms)
+✔ too many photos rejected (0.071417ms)
+✔ all images retained in order (mocked decoder) (0.239333ms)
+✔ unsupported MIME rejected (0.17425ms)
+✔ noncanonical base64 rejected (0.076708ms)
+✔ image byte limit enforced (0.085792ms)
+✔ decoder rejection propagates without upstream request (mock) (0.081375ms)
+✔ decoder/header disagreement rejected (mock) (0.109208ms)
+✔ oversized instructions rejected (0.053667ms)
+✔ Responses payload includes every photo and disables storage (0.177375ms)
+✔ returned answer is supplied by mocked upstream, never substituted (0.213917ms)
+✔ missing upstream answer rejected (0.1285ms)
+✔ incomplete response rejected (0.074625ms)
+✔ rate limits mapped (0.094209ms)
+✔ upstream configuration errors mapped (0.089625ms)
+✔ upstream errors mapped without leaking messages (0.092709ms)
+✔ timeout terminates even an uncooperative mocked upstream (10.25875ms)
+✔ external cancellation aborts upstream (0.233041ms)
+✔ pairing returns expiring random tokens (0.531083ms)
+✔ wrong code and unpaired token rejected (0.086458ms)
+✔ pair brute force rate limit enforced (0.12725ms)
+✔ pairing code configured explicitly (0.04275ms)
+{"requestId":"0c3bd357-ce0f-44ff-ae5d-df7a2867ce86","method":"GET","route":"/health","status":200,"imageCount":0,"durationMs":0}
+{"requestId":"d81c9040-954a-44ad-bebb-246e9e3f5253","method":"GET","route":"/health","status":503,"imageCount":0,"durationMs":0}
+{"requestId":"cc5364a6-58f2-4d14-9b8a-79abdd074866","method":"POST","route":"/api/pair","status":503,"imageCount":0,"durationMs":0}
+{"requestId":"d7b49f60-f8b4-4fa8-aa93-06ad5496c3ff","method":"POST","route":"/api/pair","status":200,"imageCount":0,"durationMs":1}
+{"requestId":"cb664761-90f3-4ff3-922e-3ff63c137586","method":"POST","route":"/api/analyze","status":401,"imageCount":0,"durationMs":0}
+{"requestId":"0579dcf3-4bca-49b7-8d0d-5a787dca463c","method":"POST","route":"/api/analyze","status":200,"imageCount":1,"durationMs":1}
+{"requestId":"b83b20b0-0a66-4617-bf1b-4531bcf08f4e","method":"POST","route":"/api/analyze","status":400,"imageCount":0,"durationMs":0}
+{"requestId":"7bc47e67-fea9-495f-a3dc-89d8c0b4f64b","method":"POST","route":"/api/analyze","status":415,"imageCount":0,"durationMs":0}
+{"requestId":"aa50e729-4462-4240-83d5-cbeed126e2d4","method":"POST","route":"/api/pair","status":413,"imageCount":0,"durationMs":0}
+{"requestId":"9da20abd-9c13-4aa2-a29c-67808114f682","method":"GET","route":"other","status":404,"imageCount":0,"durationMs":0}
+✔ health is ready only when configured (1.795167ms)
+✔ unconfigured service rejects pairing (0.199166ms)
+✔ pair endpoint issues token without images (1.164792ms)
+✔ analysis requires pairing (0.19125ms)
+✔ authorized analysis response matches Android contract (mocked AI/decoder) (1.37675ms)
+✔ invalid JSON uses structured error (0.427333ms)
+✔ unsupported HTTP type rejected (0.178042ms)
+✔ oversized declared body rejected before parsing (0.165167ms)
+✔ unknown routes are structured 404 (0.163416ms)
+ℹ tests 37
+ℹ suites 0
+ℹ pass 37
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 137.99425
