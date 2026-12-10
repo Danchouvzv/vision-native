@@ -70,7 +70,7 @@ object ConversationCodec {
 }
 
 object TranscriptRules {
-    fun valid(text:String)=text.isNotBlank()&&text.length<=2000&&text.none{it.code<32&&it !in "\n\t"}
+    fun valid(text:String)=text.isNotBlank()&&text.length<=WaveFormat.MAX_TRANSCRIPT&&text.none{it.code<32&&it !in "\n\t"}
     fun clean(text:String):String=text.trim().also{require(valid(it)){"Empty or excessive transcript"}}
 }
 enum class VoiceStage { ANSWER_READY,TAP_TO_SPEAK,LISTENING,PROCESSING_AUDIO,TRANSCRIPT_READY,WAITING_FOR_CONFIRMATION,AI_THINKING,FOLLOW_UP_ANSWER,ERROR }

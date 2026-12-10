@@ -1,3 +1,16 @@
+# English Listening — 0.8.0 live screen
+
+Subjects → English → Listening now opens one live screen:
+
+* **Top:** `● REC 3:42` timer (or idle duration), mic level `MIC [####....]`, `TEXT done/parts`, `PHOTOS n/6`, last status.
+* **Middle:** the newest recognized text (running text, auto-scrolls; ~20 s delay per part).
+* **Bottom, fixed tiles:** idle — `● REC` · `PHOTO n/6` · `TEXT` · `MORE`; recording — `STOP` · `PHOTO n/6` · `TEXT`. Swipe moves between tiles, tap opens; the selected tile is inverted (filled).
+* While recording the **PHOTO** tile is selected by default, so a stray tap snaps the task sheet instead of ending the recording. Task photos can be taken **while recording continues**; the camera returns to the live screen.
+* BACK on the live screen stops recording; BACK on TEXT/other sub-screens returns to the live screen and keeps recording.
+* **MORE** holds answers + feedback, delete last photo, transcription status/retry, sessions, key settings and microphone tests.
+
+Device checks still needed: mic + camera at the same time on RG glasses, and that the camera-permission prompt is granted once before an exam (the prompt pauses the app, which stops recording).
+
 # English Listening — personal MVP 0.5.0 (8)
 
 ## Scope and navigation

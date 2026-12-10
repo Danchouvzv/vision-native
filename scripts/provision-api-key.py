@@ -10,10 +10,25 @@ import re
 import secrets
 import socket
 import struct
+import os
+import shutil
 import subprocess
 import sys
 
 SOCKET_NAME = 'com.visionnative.glasses.keyimport'
+
+def find_adb():
+    """adb on PATH, else the usual SDK locations (this project's local tool folder included)."""
+    found = shutil.which('adb')
+    if found:
+        return found
+    candidates = [os.environ.get('ANDROID_HOME'), os.environ.get('ANDROID_SDK_ROOT'),
+                  str(Path.home() / 'Library/Android/sdk'), str(Path.home() / 'Library/VisionNativeTools/sdk')]
+    for sdk in filter(None, candidates):
+        adb = Path(sdk) / 'platform-tools' / 'adb'
+        if adb.is_file() and os.access(adb, os.X_OK):
+            return str(adb)
+    return None
 
 def encode_payload(pin, key):
     if not re.fullmatch(r'[0-9]{6}', pin):
@@ -64,6 +79,9 @@ def main():
     args = parser.parse_args()
     if not sys.stdin.isatty():
         raise SystemExit('Run in your normal Terminal: hidden credential input requires a TTY.')
+    adb = find_adb()
+    if adb is None:
+        raise SystemExit('adb не найден. Установите Android platform-tools или задайте ANDROID_HOME. Ключ не отправлен.')
     print('На очках: Settings → API Key Settings → USB: Add / Replace Key.')
     print('Нужен новый ключ. Он не сохраняется на Mac и не выводится в журнал.')
     pin = getpass.getpass('Шестизначный USB-код с очков: ').strip()
@@ -73,7 +91,7 @@ def main():
     try:
         payload = encode_payload(pin, key)
         del key
-        result = subprocess.run(['adb', '-s', args.serial, 'forward', 'tcp:0', 'localabstract:' + SOCKET_NAME], capture_output=True, text=True, timeout=15)
+        result = subprocess.run([adb, '-s', args.serial, 'forward', 'tcp:0', 'localabstract:' + SOCKET_NAME], capture_output=True, text=True, timeout=15)
         if result.returncode != 0 or not result.stdout.strip().isdigit():
             raise ValueError('ADB forwarding failed. Check USB debugging and the glasses connection.')
         port = int(result.stdout.strip())
@@ -96,7 +114,7 @@ def main():
                 payload[index] = 0
         if port is not None:
             try:
-                subprocess.run(['adb', '-s', args.serial, 'forward', '--remove', 'tcp:' + str(port)], capture_output=True, timeout=10)
+                subprocess.run([adb, '-s', args.serial, 'forward', '--remove', 'tcp:' + str(port)], capture_output=True, timeout=10)
             except Exception:
                 pass
 

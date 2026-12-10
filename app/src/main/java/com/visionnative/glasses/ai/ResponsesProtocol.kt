@@ -39,10 +39,13 @@ object ResponsesProtocol {
     fun writeImages(model: String, count: Int, imageAt: (Int) -> ByteArray, subject: LearningSubject = LearningSubject.GENERAL, append: (String) -> Unit) {
         require(validModel(model) && count in 1..6)
         append("{\"model\":${quote(model)},\"store\":false,\"stream\":false,\"max_output_tokens\":$ANALYSIS_OUTPUT_TOKENS,")
-        val textConfig = if(subject.isMath) "{\"verbosity\":\"low\",\"format\":${MathContract.format()}}" else "{\"verbosity\":\"low\"}"
-        val instructions = if(subject.isMath)MathPrompts.forSubject(subject)else taskInstructions
+        val writing = subject == LearningSubject.ENGLISH_WRITING
+        val cs = subject == LearningSubject.COMPUTER_SCIENCE
+        val textConfig = if(subject.isMath) "{\"verbosity\":\"low\",\"format\":${MathContract.format()}}" else if(cs) "{\"verbosity\":\"low\",\"format\":${CsContract.format()}}" else if(writing) "{\"verbosity\":\"medium\"}" else "{\"verbosity\":\"low\"}"
+        val instructions = if(subject.isMath)MathPrompts.forSubject(subject)else if(writing)WritingKit.instructions else if(cs)CsContract.instructions else taskInstructions
+        val request = if(cs) "Answer every question and subpart in these $count ordered photos. Draw required diagrams, tables and SQL as schema blocks. Return only the JSON." else if(writing) "Write the article required by the writing task in these $count ordered photos, earning every point of the assessment criteria and using the vocabulary bank. Use the exact output layout." else "Solve the questions and subparts in these $count ordered photos, following any supplied assessment criteria. Return only the required answers and indispensable working."
         append("\"reasoning\":{\"effort\":\"high\"},\"text\":$textConfig,")
-        append("\"input\":[{\"role\":\"developer\",\"content\":[{\"type\":\"input_text\",\"text\":${quote(instructions)}}]},{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":${quote("Solve the questions and subparts in these $count ordered photos, following any supplied assessment criteria. Return only the required answers and indispensable working.")}}")
+        append("\"input\":[{\"role\":\"developer\",\"content\":[{\"type\":\"input_text\",\"text\":${quote(instructions)}}]},{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":${quote(request)}}")
         repeat(count) { index ->
             val jpeg = imageAt(index)
             require(jpeg.size in 4..4_194_304 && jpeg[0] == 0xff.toByte() && jpeg[1] == 0xd8.toByte() && jpeg[jpeg.lastIndex] == 0xd9.toByte() && jpeg[jpeg.lastIndex - 1] == 0xff.toByte())

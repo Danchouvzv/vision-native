@@ -1,1 +1,22 @@
 html,body{margin:0;padding:0;background:#000;color:#00ff66;font-family:sans-serif;font-size:20px;line-height:1.35;overflow-x:hidden}main{padding:8px}.explanation{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 10px}.equation{font-size:27px;overflow-x:auto;overflow-y:hidden;padding:8px 2px;min-height:48px}.katex-display{margin:.35em 0;text-align:left}.katex-display>.katex{text-align:left;white-space:nowrap}.inline-equation{font-size:1.15em}.fallback{white-space:pre-wrap;color:#aaffaa;font-size:20px}.notice{font-size:14px;color:#aaffaa}.katex .cyrillic_fallback{font-family:sans-serif}
+
+.feed-title{font-size:16px;color:#b9ffd2;margin:0 0 6px}
+.feed-h{font-size:14px;letter-spacing:1px;color:#000;background:#00ff66;padding:2px 8px;margin:10px 0 6px;font-weight:bold}
+.feed-img{display:block;box-sizing:border-box;width:100%;height:auto;margin:0 0 4px;border:1px solid #0a5a2a}
+.feed-li{display:flex;gap:6px;margin:0 0 5px;font-size:16px;line-height:1.28;white-space:pre-wrap;overflow-wrap:anywhere}
+.feed-n{min-width:20px;color:#b9ffd2}
+.feed-eq{font-size:20px;margin:0 0 8px 26px;overflow-wrap:anywhere}
+.feed-answer{font-size:21px;border:2px solid #00ff66;padding:6px;margin:0 0 6px;overflow-wrap:anywhere}
+.feed-end{text-align:center;color:#0a8a3a;margin:12px 0 30px;font-size:14px}
+.feed-li>span:last-child{flex:1;min-width:0}
+.feed-eq,.feed-answer{max-width:100%;box-sizing:border-box}
+.feed-eq{max-width:calc(100% - 26px)}
+.feed-eq .katex,.feed-answer .katex{white-space:normal}
+
+body.feed{font-size:16px;line-height:1.28}
+body.feed .explanation{margin:0 0 6px}
+body.feed .feed-answer div{font-size:15px}
+body.feed .notice{font-size:12px}
+.feed-given{font-size:17px;line-height:1.3;margin:0 0 4px 6px;padding:1px 0 1px 8px;border-left:3px solid #00ff66;overflow-wrap:anywhere}
+/* Inline powers (5.0·10⁻⁴ → KaTeX) keep the size of the surrounding text. */
+.feed-given .katex,.feed-li .katex,.notice .katex,.feed-answer-text .katex,body.feed .explanation .katex{font-size:1em}

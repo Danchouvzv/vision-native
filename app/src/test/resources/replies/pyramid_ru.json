@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "subject": "mathematics",
+  "questions": [
+    {
+      "question_number": "1–4",
+      "language": "ru",
+      "topic": "Правильная четырёхугольная пирамида",
+      "problem_statement": "В правильной четырёхугольной пирамиде SABCD сторона основания AB = 6 см, а боковое ребро SA = 5 см. Найдите:\n1. Высоту пирамиды SO.\n2. Апофему SM (высоту боковой грани).\n3. Площадь полной поверхности пирамиды Sполн.\n4. Объём пирамиды V.",
+      "givens": [
+        "SABCD — правильная четырёхугольная пирамида.",
+        "AB = 6 см.",
+        "SA = 5 см."
+      ],
+      "find": "1. SO; 2. SM; 3. Sполн; 4. V.",
+      "steps": [
+        {
+          "id": 1,
+          "explanation": "Точка O — центр квадрата ABCD, поэтому AO равно половине диагонали. Поскольку SO перпендикулярна плоскости основания, треугольник SOA прямоугольный.",
+          "latex": "AO=\\frac{6\\sqrt{2}}{2}=3\\sqrt{2}\\,\\text{см},\\qquad SO=\\sqrt{5^2-(3\\sqrt{2})^2}=\\sqrt{7}\\,\\text{см}.",
+          "diagram_highlight": ["A", "O", "SA", "SO"]
+        },
+        {
+          "id": 2,
+          "explanation": "Апофема SM проходит через середину стороны основания, так как боковая грань равнобедренная. Расстояние от центра квадрата до середины стороны равно 3 см. Применяем теорему Пифагора в прямоугольном треугольнике SOM.",
+          "latex": "OM=\\frac{6}{2}=3\\,\\text{см},\\qquad SM=\\sqrt{SO^2+OM^2}=\\sqrt{7+9}=4\\,\\text{см}.",
+          "diagram_highlight": ["O", "M", "SO", "SM"]
+        },
+        {
+          "id": 3,
+          "explanation": "Складываем площади квадратного основания и четырёх одинаковых боковых треугольников.",
+          "latex": "S_{\\text{полн}}=6^2+4\\cdot\\frac{6\\cdot4}{2}=84\\,\\text{см}^2.",
+          "diagram_highlight": ["AB", "SM"]
+        },
+        {
+          "id": 4,
+          "explanation": "Объём равен трети произведения площади основания на высоту.",
+          "latex": "V=\\frac13\\cdot 6^2\\cdot\\sqrt{7}=12\\sqrt{7}\\,\\text{см}^3.",
+          "diagram_highlight": ["AB", "SO"]
+        }
+      ],
+      "final_answer_latex": "1)\\ SO=\\sqrt{7}\\,\\text{см};\\quad 2)\\ SM=4\\,\\text{см};\\quad 3)\\ S_{\\text{полн}}=84\\,\\text{см}^2;\\quad 4)\\ V=12\\sqrt{7}\\,\\text{см}^3.",
+      "final_answer_text": "1) SO = √7 см; 2) SM = 4 см; 3) Sполн = 84 см²; 4) V = 12√7 см³.",
+      "essential_formula_latex": "SA^2=SO^2+AO^2",
+      "diagram": null,
+      "construction": {
+        "template": "regular_pyramid",
+        "parameters": [
+          {"name": "sides", "value": "4"},
+          {"name": "vertices", "value": "ABCD"},
+          {"name": "base_side", "value": "6"},
+          {"name": "lateral_edge", "value": "5"},
+          {"name": "apothem_segment", "value": "true"}
+        ]
+      },
+      "warnings": [],
+      "readability": "readable"
+    }
+  ]
+}

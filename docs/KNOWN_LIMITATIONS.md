@@ -1,3 +1,19 @@
+## 0.7.1 phone export
+
+Shared MediaStore publication is implemented but not yet executed on RG-glasses here. Hi Rokid may not enumerate Camera2 photographs published by a third-party app under DCIM/VisionNative. Automatic save into iPhone Photos has not been established and must not be claimed. First verify an actual imported image in iPhone Photos before clearing its private session. Completed shared copies are deliberately independent of restart/retake/private deletion; Android belowAPI29 reports unsupported export. Standard ADB installation was previously rejected, so new APK installation itself remains a device-side blocker. See PHONE_PHOTOS.md.
+
+## 0.7.0 diagram-first geometry
+
+The original recurring device parse error has not been replayed without its actual response. From this release onward, received math responses are kept in app-private no-backup storage bound to the exact photo IDs, for local reprocessing without a new request. This is not retroactive recovery of responses discarded by older builds. Camera/photo/input/key sources retain their pinned hashes. Unscaled scenes show topology only: they have no derived measurements or invented labels, and do not certify the recognized problem or model solution. General prism/pyramid schematics currently require a known triangular or quadrilateral base. Android Canvas/HUD appearance and live-photo recognition still need real-device qualification.
+
+## 0.5.2 parsing investigation
+
+User-reported MATH_FORMAT/PARSING_MATH proves a real0.5.1 parsing failure. Exact response contents/rejected field remain unavailable. Schema/reader mismatches are corrected and tested locally; the new error includes safe field/reason detail. No real0.5.2 model/device success has been claimed. A future failure should be diagnosed from reason/field rather than repeated paid requests.
+
+## 0.5.1 geometry recovery
+
+The exact original on-device generic analysis error is not yet reproduced here. This release fixes identified exception boundaries and renderer fallback defects and exposes safe error code/stage. No authenticated geometry model response or physical HUD test was run. Invalid optional geometry is omitted with a warning; no replacement diagram is invented. A valid model solution is not a guarantee of mathematical correctness. If disk writes fail, a received answer remains in ViewModel memory until saved; process termination can still lose that unsaved answer. MathFormulaView has an intentionally changed local fallback; Camera2, photo storage, input/NavigationGate, credential vault, native Canvas and recorder sources retain their original hashes.
+
 # Known limitations — 0.5.0
 
 * Native OpenAI DNS/TLS/HTTP401 is confirmed by the user's physical-device report. Actual new-key provisioning, Android Keystore behavior, authenticated Responses and Capture → Analyze → Answer still need the user-run physical acceptance test. No live AI success is claimed from fixtures or compilation.

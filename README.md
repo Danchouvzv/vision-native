@@ -1,3 +1,5 @@
+> Current build: **0.7.1 (17)** — prepares separate shared-gallery copies while RESTART SESSION still clears private working photos. **448 local behavioral checks pass. Hi Rokid import of these third-party images and iPhone Photos retention are not yet verified.** [Phone-photo acceptance guide](docs/PHONE_PHOTOS.md) · [test evidence](docs/TEST_RESULTS.md).
+
 # Vision Native — personal direct OpenAI build
 
 Native Kotlin Android app for Rokid Glasses, application ID `com.visionnative.glasses`. Current release: **0.5.0, versionCode 8**. Camera2 capture, internal photo sessions, retake/delete, NavigationGate and SWIPE FILTER are preserved. Daily analysis goes directly to `https://api.openai.com/v1/responses`. No custom backend, tunnel or running Mac is required.
@@ -55,6 +57,14 @@ The model list is restricted to the approved full models. Previously saved GPT-4
 The task prompt follows visible questions/rubrics, required working, language, units/rounding and word limits, without unrelated commentary. Unreadable information is identified rather than guessed; marks/accuracy are not guaranteed. High reasoning has a 16384-token combined output budget, while visible verbosity is low. Answers use 19sp (previously21), default controls18sp (previously19), and header19sp (previously20); button bounds and navigation stay unchanged. See [TASK_PROMPT.md](docs/TASK_PROMPT.md).
 
 Settings also retains **Network Test — No Key**, the separate unauthenticated DNS/TLS/HTTP probe. Its expected 401 is connectivity evidence, not an authenticated AI result.
+
+## English Writing (0.8.0)
+
+**Subjects → English → WRITING — ARTICLE.** Photograph the writing task (1–6 photos), then **Analyze All → Confirm**. The class article rubric (10 × 1 point: 250–290 words, content, title/introduction/subheadings/conclusion, ≥5 less common topic words, ≥4 complex grammar structures, accuracy, spelling, neat handwriting, word formation, register) and the unit vocabulary bank (Time and time travel; AI and the perception of time) are built into `ai/WritingKit.kt`; criteria or a word list visible in the photos take precedence. Output: `TASK`, the article (`# title`, `## subheadings`, bank words marked `*like this*`), then `VOCABULARY`, `GRAMMAR` and `CRITERIA` lines. The device then appends a `DEVICE CHECK` with its own word count (with and without headings) and the bank words it found. ASK BY VOICE works for edits ("make it shorter", "more formal").
+
+**Subjects → COMPUTER SCIENCE / ICT.** Photograph the task (1–6 photos), then **Analyze All → Confirm**. The answer uses the strict JSON contract `ai/CsContract.kt` (blocks: text, table, sql, pseudocode, flowchart, dfd, erd) and is drawn natively by `ui/CsBlockView.kt` at the screen width: tables with wrapped cells (cards when more than ~5 columns), SQL with bold keywords and indented wrapping, flowcharts top-to-bottom with numbered steps and side rails for loops/skips, DFDs as a symbol legend plus one data flow per row (Gane–Sarson symbols), ERDs as entity boxes (PK underlined) plus one crow's-foot relationship per row. Footer shows QUESTION n/m; TAP → TEXT SIZE S/M/L. If drawing fails, the same answer is shown as plain text.
+
+**Subjects → PHYSICS.** Grade 11 term 2 (deformation, Hooke's law, stress/strain/Young modulus and its experiment, gravitation, potential φ = −GM/r, field analogy, satellites, cosmic velocities, geostationary orbits, momentum and 1D collisions). Uses the mathematics contract and feed with `MathPrompts.physics`: GIVEN in SI (one quantity per line, constants listed) → formula → rearrange → substitution with units → result → sanity check; multiple choice puts the letter first. Feed: GIVEN before SOLUTION for all math subjects, Unicode powers (10⁻⁴, m²) rendered as inline KaTeX (`MathFeed.sup`), scientific numbers grouped so lines wrap only at = / ≈ (`MathFeed.keepNumbers`). Offline preview: Settings → PHYSICS SAMPLE — OFFLINE.
 
 ## English Listening (0.5.0)
 

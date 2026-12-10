@@ -1,57 +1,52 @@
-# Test results — English Listening 0.5.0 (8)
+# Test results — shared-gallery export preparation 0.7.1 (17)
 
 ## Executed automated checks
 
-| Check | Status | Scope / evidence |
+| Check | Status | Scope |
 |---|---|---|
-| Existing core/input/confirmation | PASS — AUTOMATED TEST | 32 executable JVM cases |
-| Existing Responses/key/protocol | PASS — AUTOMATED TEST | 36 JVM cases, no live API |
-| Existing mathematics/geometry/navigation | PASS — AUTOMATED TEST | 79 JVM cases |
-| Existing voice/context | PASS — AUTOMATED TEST | 59 JVM cases, local fixtures |
-| New English Listening | PASS — AUTOMATED TEST | 56 JVM cases, `evidence/listening-sdk-build.txt` |
-| Offline KaTeX regression | PASS — AUTOMATED TEST | 19 Node renderer/DOM cases, `evidence/listening-renderer-regression.txt`; not Android WebView |
-| Private USB key-helper regression | PASS — AUTOMATED TEST | 8 mocked-peer Python cases, `evidence/listening-key-regression.txt`; not physical USB |
-| Unused legacy backend regression | PASS — AUTOMATED TEST | 37 existing Node fixture cases, `evidence/listening-backend-regression.txt`; not a Listening server or live model |
-| Production Android Kotlin compilation | PASS — AUTOMATED TEST | Clean JDK17/Kotlin1.9.24/SDK34 compilation in final SDK build |
-| Android instrumentation source compilation | PASS — AUTOMATED TEST | 22 methods compile: earlier16 plus6 Listening storage/JPEG/recovery cases; execution not performed |
-| Actual APK package/version/signature | PASS — AUTOMATED TEST | `evidence/listening-sdk-build.txt`, `listening-apk-validation.txt`, `listening-voice-apk-validation.txt`, `dist/apk-*.txt` |
-| Main menu/architecture/source preservation | PASS — AUTOMATED TEST | No main-menu Listening; Subjects → English route; no backend endpoints in personal APK. Exact hashes in `listening-preserved-*.json`; CredentialVault/backend unchanged |
-| Bundled math/credential/audio scan | PASS — AUTOMATED TEST | Offline assets unchanged; no embedded key-shaped tokens, WAV/PCM/private signing material |
-| Full Gradle / lint / JUnit wrapper run | BLOCKED | Wrapper cannot access protected Gradle ZIP lock in sandbox, `evidence/listening-gradle-attempt.txt`; SDK packaging is not Gradle/lint execution |
-| Connected Android tests / microphone / live API | BLOCKED | Physical device and fresh live credential not available here |
+| Core/input/state, 32 | PASS — AUTOMATED TEST | JVM domain cases |
+| Direct Responses/security, 36 | PASS — AUTOMATED TEST | mocked protocol, not live API |
+| Mathematics/geometry, 99 | PASS — AUTOMATED TEST | local math and scene fixtures |
+| Voice/context, 59 | PASS — AUTOMATED TEST | fixture context, no real microphone |
+| Listening, 56 | PASS — AUTOMATED TEST | synthetic PCM/queue/session cases |
+| Response recovery, 51 | PASS — AUTOMATED TEST | injected format/storage/UI callback failures |
+| Exact constructions, 32 | PASS — AUTOMATED TEST | independent arithmetic and scene checks |
+| Stereometry/diagram-first, 42 | PASS — AUTOMATED TEST | topology, labels, constraints, persistence, navigation and receipt codec |
+| Local KaTeX/DOM, 22 | PASS — AUTOMATED TEST | actual bundled KaTeX; simulated DOM, not Android WebView |
+| Key-helper, 8 | PASS — AUTOMATED TEST | mocked USB peer |
+| Production + instrumentation source compilation | PASS — AUTOMATED TEST | JDK17/Kotlin1.9.24 against SDK34; instrumentation not executed |
+| APK/package/signature/assets/no embedded credential scan | PASS — AUTOMATED TEST | three artifact verification scripts |
+| Gradle/lint/connected tests | BLOCKED | existing sandbox restrictions; SDK build is not a Gradle or lint run |
+| Actual device installation/HUD/current model analysis | BLOCKED | device access and fresh live credentials not available here |
 
-**289 application behavioral checks passed:262 Kotlin JVM +19 Node KaTeX +8 Python helper.** An additional37 unchanged legacy-backend fixture tests pass separately (**326 executed cases across all suites**). The JVM cases are exposed through5 JUnit wrappers for normal Gradle execution; these are not262 JUnit methods. Instrumentation compilation/artifact assertions are not included in the behavioral count. Earlier voice results: [TEST_RESULTS_0.4.0.md](TEST_RESULTS_0.4.0.md).
+**448 executed application behavioral cases = 418 Kotlin + 22 Node + 8 Python.** Nine JUnit wrapper methods expose the Kotlin suites. Case counts are not JUnit method counts. Backend remains unchanged and unused; historical backend fixture passes are not counted here.
 
-The56 new cases cover nested navigation and non-math English compatibility, independent capture return, unique sessions, chunk/rate/PCM bounds, chronological append/completion, no duplicate/changed overwrite, missing-segment/completeness gates, actual blank recognition/uncertainty, verbatim punctuation, persisted delayed retries/manual reset/five-attempt bound, photo/transcript preservation, codecs/restart/version/unknown fields, exact evidence/undefined segment/wrong session/unsupported/empty feedback rejection, history and currently viewed feedback, complete request context, no upload on missing attempts/pending audio, WAV header/short tails/checkpoints, partial/orphan repair, invalid-file retention, no-overwrite and continuation, actual120-file synthetic40-minute backup/recovery, all120 segments in an outgoing context, recording limit and selected-session restoration.
+Evidence: `evidence/phone-gallery-release-build.txt`, `phone-gallery-renderer-tests.txt`, `phone-gallery-key-tests.txt`, `phone-gallery-*-apk-validation.txt`. The final APK also has explicit DEX checks for the new diagram-first HUD, conical frustum, solid schematics and private response replay.
 
-**Synthetic40-minute test details:**120 temporary WAV files contain640000 PCM bytes each at16000Hz mono16-bit;76,800,000 PCM bytes total, representing2,400 seconds. Files are reopened/recovered and the session codec is checked, then fixtures are deleted. This does not run a microphone for40 minutes, measure sound continuity, use speech recognition or establish battery/thermal behavior.
+## Real artifact
 
-## Actual deliverable
+- Package `com.visionnative.glasses`, version0.7.1/code17, minSDK26/targetSDK34.
+- `dist/vision-native-debug.apk`: **3,755,814 bytes**.
+- SHA256: `2344f337e0ca746911689cc947d3e6f867ddfb4b5d66960f220ee99983898b94`.
+- Original certificate SHA256: `6547dfa3f6b89a381cb94ee8bbc2690ab316da2d618a6dbc393248bcfa0a1dfc`, apksigner v2/v3 verification passes.
+- Successful command: `python3 scripts/rebuild-offline-sdk.py`; actual Kotlin, D8, AAPT2, zipalign and original signing key using qualified original Gradle resources/runtime. Normal full build outside sandbox: `./scripts/build.sh`.
+- Prior artifact retained locally: `dist/vision-native-0.7.0-backup.apk`.
 
-- Project: `/Users/mac/Documents/Vision Native/vision-native-apk`.
-- APK: `dist/vision-native-debug.apk`, **3,608,358 bytes**.
-- Version: **0.5.0 / versionCode8**, applicationId `com.visionnative.glasses`, minSDK26 / targetSDK34.
-- SHA256: `fa71b75beedf1292b6ad3807f58df1faa2ca15c7a593fdc25ca5372aba97255f`.
-- Original debug signer SHA256: `6547dfa3f6b89a381cb94ee8bbc2690ab316da2d618a6dbc393248bcfa0a1dfc`, verified by apksigner; v2/v3.
-- Actual successful command: `python3 scripts/rebuild-offline-sdk.py`. Clean application Kotlin + D8 + AAPT2 + zipalign + original-key signing against qualified original Gradle resources/runtime DEX. No new library/resource/manifest permission was needed for Listening.
-- Normal Terminal clean build: `./scripts/build.sh`. Current sandbox did not complete Gradle/lint/connected tests. The earlier0.4.0 debug APK is retained at `dist/vision-native-debug-0.4.0.apk`.
-- Final architecture: direct OpenAI, existing Keystore credential. Legacy backend directory is unchanged/unused; no Railway/Render/local-server dependency or fake endpoint was introduced.
+## Limits of the evidence
 
-## Physical and real-API acceptance
+A real on-device PARSING_MATH error was reported, but its response body was not supplied. This release does not claim to have replayed or proven the exact original failure. It preserves subsequent received math responses before parsing so they can be reopened locally, including after a future parser update. Earlier failed responses cannot be recovered retroactively.
 
-| Milestone | Status for0.5.0 | Needed evidence |
+Native panels now lead with DIAGRAM when the selected question has a validated scene; one forward selection opens STEPS, followed by ANSWER. Non-geometric answers still open normally. GeometryRequests supports exact constructions and explicitly unscaled solid topology without inventing dimensions or labels. Unknown topology, invalid references and contradictory givens do not justify an invented picture. Scene validation does not prove that the model recognized the photograph correctly.
+
+All current-release physical checks remain **BLOCKED** here: installation/update retaining photos/key; native Canvas pixel appearance; real optical viewport; one-swipe navigation; photographed solid recognition; real solution/diagram consistency; malformed actual API response recovery; app-process interruption; voice/Listening regression. Android Canvas and MathReceiptStore instrumentation methods compile only. See [DIAGRAM_FIRST.md](DIAGRAM_FIRST.md) for the user verification sequence.
+
+## Shared-photo export-specific checks
+
+| Check | Status | Evidence |
 |---|---|---|
-| Signed update installs, launches, retains photos/key | BLOCKED | User-run normal Terminal install -r / launch |
-| Main → Subjects → English → Listening, no main-menu item | PASS — AUTOMATED TEST for route | Actual HUD/touchpad visibility still BLOCKED |
-| Actual microphone permission/signal/supported rate | BLOCKED | Explicit2-second diagnostic with captured duration/bytes/nonzero signal/deletion |
-| One continuous30–40-minute capture on RG-glasses | BLOCKED | Reference recording, rollover continuity, heat/battery/disk/backlog test; synthetic duration is not a pass |
-| Real English gpt-transcribe output | BLOCKED | Actual authenticated API transcript compared with reference speech |
-| Temporary network loss and resumed file transcription | PASS — AUTOMATED TEST for queue/files | On-device/API recovery still BLOCKED |
-| Full transcript ordering and retained state after photos/restart | PASS — AUTOMATED TEST | Physical lifecycle/camera qualification still BLOCKED |
-| Real question-image + attempted-answer feedback | BLOCKED | Explicit confirm, real API result, image interpretation and verified evidence quotations |
-| Selected-feedback contextual follow-up | PASS — AUTOMATED TEST | Live utterance/API/HUD qualification still BLOCKED |
-| Review/continue/new/delete sessions | PASS — AUTOMATED TEST for storage | Device UI/deletion isolation still BLOCKED |
-| Camera/gallery/retake/math/geometry/voice/input regression | PASS — AUTOMATED TEST / preserved source | New-build hardware regression still BLOCKED |
-| Native OpenAI internet transport | PASS — REAL DEVICE (earlier user report only) | RG-glasses API32 WIFI/DNS/TLS/unauthenticated401/872ms; does not establish Listening/audio/authenticated success |
+|11 publication/failure/status cases | PASS — AUTOMATED TEST | mocked destination; final SDK build log |
+|3 new Android MediaStore tests | BLOCKED for execution | source compilation passes, no connected execution |
+|Actual RG MediaStore write and Hi Rokid enumeration | BLOCKED | no device-side export was executed here |
+|Actual image retained in iPhone Photos after private restart | BLOCKED | primary acceptance test must be run on RG/iPhone |
 
-No live microphone/audio/API/device success is claimed. No previously disclosed API key was used by this agent. No raw recording, transcript or credential was logged/published. API response accuracy and device microphone availability cannot be inferred from a valid APK. Follow the short-first sequence in [LISTENING.md](LISTENING.md#physical-device-checkpoint).
+The original requested phone workflow is not marked complete. The implemented export publishes outside the private session; it does not establish that Hi Rokid can import these third-party JPEGs. No permanent app gallery was added, no restart deletion logic was changed, and no phone receipt is fabricated. See [PHONE_PHOTOS.md](PHONE_PHOTOS.md).

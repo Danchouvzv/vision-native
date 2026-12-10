@@ -1,3 +1,5 @@
+> 0.5.2 compatibility update: schema count/string budgets mirror the native reader; unique nonnegative model step IDs are normalized to array order. Partial/unreadable status always receives an explicit warning. `InvalidMathOutput` carries a safe reason and owned field path. See [current parse-error investigation](GEOMETRY_RECOVERY.md).
+
 # Mathematics and geometry — 0.3.0 (6)
 
 ## Implementation
