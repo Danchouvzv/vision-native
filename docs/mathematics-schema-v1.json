@@ -21,7 +21,8 @@
         "additionalProperties": false,
         "properties": {
           "question_number": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[\\s\\S]{0,40}$"
           },
           "language": {
             "type": "string",
@@ -33,19 +34,24 @@
             ]
           },
           "topic": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[\\s\\S]{0,60}$"
           },
           "problem_statement": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[\\s\\S]{0,5000}$"
           },
           "givens": {
             "type": "array",
             "items": {
-              "type": "string"
-            }
+              "type": "string",
+              "pattern": "^[\\s\\S]{0,300}$"
+            },
+            "maxItems": 32
           },
           "find": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[\\s\\S]{0,500}$"
           },
           "steps": {
             "type": "array",
@@ -54,19 +60,24 @@
               "additionalProperties": false,
               "properties": {
                 "id": {
-                  "type": "integer"
+                  "type": "integer",
+                  "minimum": 0
                 },
                 "explanation": {
-                  "type": "string"
+                  "type": "string",
+                  "pattern": "^[\\s\\S]{0,800}$"
                 },
                 "latex": {
-                  "type": "string"
+                  "type": "string",
+                  "pattern": "^[\\s\\S]{0,4000}$"
                 },
                 "diagram_highlight": {
                   "type": "array",
                   "items": {
-                    "type": "string"
-                  }
+                    "type": "string",
+                    "pattern": "^[\\s\\S]{0,32}$"
+                  },
+                  "maxItems": 16
                 }
               },
               "required": [
@@ -75,16 +86,20 @@
                 "latex",
                 "diagram_highlight"
               ]
-            }
+            },
+            "maxItems": 24
           },
           "final_answer_latex": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[\\s\\S]{0,4000}$"
           },
           "final_answer_text": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[\\s\\S]{0,2000}$"
           },
           "essential_formula_latex": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[\\s\\S]{0,4000}$"
           },
           "diagram": {
             "anyOf": [
@@ -754,11 +769,81 @@
               }
             ]
           },
+          "construction": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "template": {
+                    "type": "string",
+                    "enum": [
+                      "triangle",
+                      "rectangle",
+                      "square",
+                      "rhombus",
+                      "parallelogram",
+                      "trapezoid",
+                      "circle_chord",
+                      "circle_tangent",
+                      "circle_inscribed_angle",
+                      "cube",
+                      "rectangular_prism",
+                      "right_triangular_prism",
+                      "rhombus_prism",
+                      "regular_pyramid",
+                      "cylinder",
+                      "cone",
+                      "sphere",
+                      "triangle_rotation",
+                      "icosahedron",
+                      "icosahedron_net",
+                      "prism",
+                      "triangular_prism",
+                      "pyramid",
+                      "conical_frustum"
+                    ]
+                  },
+                  "parameters": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "pattern": "^[\\s\\S]{0,40}$"
+                        },
+                        "value": {
+                          "type": "string",
+                          "pattern": "^[\\s\\S]{0,60}$"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "value"
+                      ]
+                    },
+                    "maxItems": 24
+                  }
+                },
+                "required": [
+                  "template",
+                  "parameters"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "warnings": {
             "type": "array",
             "items": {
-              "type": "string"
-            }
+              "type": "string",
+              "pattern": "^[\\s\\S]{0,300}$"
+            },
+            "maxItems": 16
           },
           "readability": {
             "type": "string",
@@ -781,10 +866,13 @@
           "final_answer_text",
           "essential_formula_latex",
           "diagram",
+          "construction",
           "warnings",
           "readability"
         ]
-      }
+      },
+      "maxItems": 12,
+      "minItems": 1
     }
   },
   "required": [

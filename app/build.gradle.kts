@@ -3,14 +3,15 @@ val photoLimit = providers.gradleProperty("maxPhotos").orElse("6").get().toInt()
 android {
     namespace = "com.visionnative.glasses"
     compileSdk = 34
+    testOptions { unitTests.isIncludeAndroidResources = true }
     useLibrary("android.test.runner", false)
     useLibrary("android.test.base", false)
     defaultConfig {
         applicationId = "com.visionnative.glasses"
         minSdk = 26
         targetSdk = 34
-        versionCode = 8
-        versionName = "0.5.0"
+        versionCode = 19
+        versionName = "0.8.0"
         buildConfigField("int", "MAX_PHOTOS", photoLimit.toString())
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
@@ -31,4 +32,6 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.google.code.gson:gson:2.10.1")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.13")
+    testImplementation("androidx.test:core:1.5.0")
 }

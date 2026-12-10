@@ -8,7 +8,9 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 object WaveFormat {
-    const val MAX_SECONDS=25
+    /** Voice questions up to 4 minutes; at 48 kHz PCM16 that is 23 MB, inside the 25 MB transcription upload limit. */
+    const val MAX_SECONDS=240
+    const val MAX_TRANSCRIPT=6000
     val sampleRates=listOf(16000,48000,44100)
     fun header(sampleRate:Int,pcmBytes:Int):ByteArray {
         require(sampleRate in sampleRates&&pcmBytes in 2..sampleRate*2*MAX_SECONDS&&pcmBytes%2==0)
@@ -26,7 +28,7 @@ object TranscriptionProtocol {
         if(http==413)throw ServiceFailure("AUDIO_TOO_LARGE","AUDIO TOO LARGE — RECORD A SHORTER QUESTION")
         if(http !in 200..299){val error=runCatching{MathContract.strictJson(body).asJsonObject.getAsJsonObject("error")}.getOrNull();throw ResponsesProtocol.httpFailure(http,error?.get("code")?.takeIf{it.isJsonPrimitive}?.asString,error?.get("type")?.takeIf{it.isJsonPrimitive}?.asString)}
         val root=try{MathContract.strictJson(body).asJsonObject}catch(_:Exception){throw ServiceFailure("TRANSCRIPTION_FORMAT","INVALID TRANSCRIPTION RESPONSE — RETRY VOICE")}
-        val text=try{val value=MathContract.str(root["text"],if(allowEmpty)8000 else 2000);if(allowEmpty)value else TranscriptRules.clean(value)}catch(_:Exception){throw ServiceFailure("EMPTY_TRANSCRIPT","NO CLEAR SPEECH RECOGNIZED — RETRY VOICE")}
+        val text=try{val value=MathContract.str(root["text"],if(allowEmpty)8000 else WaveFormat.MAX_TRANSCRIPT);if(allowEmpty)value else TranscriptRules.clean(value)}catch(_:Exception){throw ServiceFailure("EMPTY_TRANSCRIPT","NO CLEAR SPEECH RECOGNIZED — RETRY VOICE")}
         val usage=runCatching{
             val u=root.getAsJsonObject("usage") ?: return@runCatching null
             fun integer(name:String):Int?=u.get(name)?.takeIf{it.isJsonPrimitive&&it.asJsonPrimitive.isNumber}?.asDouble?.takeIf{it.isFinite()&&it in 0.0..1e8&&it==it.toInt().toDouble()}?.toInt()

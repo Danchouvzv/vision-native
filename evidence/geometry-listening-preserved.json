@@ -1,0 +1,6 @@
+{
+  "camera/CameraController.kt": "ffd8a4dba48dbc8760f80e6e76b48d26a859c362757fd04cb8ed9672cb728fbf",
+  "photos/PhotoStore.kt": "4dd234828d30f9cd363f5e89072c04cc6a9103eda7f9a6eeb5a6e7cea6a4e89f",
+  "input/InputRouter.kt": "7f29ffb179a3ae3cf2b076ad5bdb7c08b58989bf6138630f24406844542c30ee",
+  "voice/WaveRecorder.kt": "7f06442a834ce2cd3124e98080091733b135c50a1e6aa7812cbf5093223b0ef3"
+}

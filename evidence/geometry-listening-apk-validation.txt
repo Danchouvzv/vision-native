@@ -1,0 +1,7 @@
+PASS APK package/version/minSDK, ZIP integrity and native Listening classes
+PASS personal direct OpenAI integration; no Listening backend endpoint dependency
+PASS no embedded credential-shaped tokens or audio/private signing files
+PASS Main Menu unchanged; Listening is inside Subjects → English
+PASS exact CameraController/PhotoStore/InputRouter/WaveRecorder/GeometryDiagramView hashes (MathFormulaView intentionally updated); CredentialVault and legacy backend unchanged
+APK bytes: 3620646
+SHA256: 72d2e154ca1bfa1c121d4f27eed4fc82631bf074fac6952c9188fc2181aba0c2

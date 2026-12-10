@@ -1,0 +1,14 @@
+usage: verify-rokid.py [-h] [--serial SERIAL] [--install] [--collect-only]
+                       [--screenshot]
+
+Run in normal macOS Terminal. Real-device evidence only; no secret/photo/audio
+extraction or paid requests.
+
+optional arguments:
+  -h, --help       show this help message and exit
+  --serial SERIAL
+  --install        Update absent/older app using adb install -r; never
+                   uninstall/downgrade
+  --collect-only   Keep the current app screen; collect evidence without
+                   install or launch
+  --screenshot     Save the actual current screen privately

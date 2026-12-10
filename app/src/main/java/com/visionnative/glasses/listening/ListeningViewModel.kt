@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.*
 import com.visionnative.glasses.ai.*
 import com.visionnative.glasses.photos.PhotoStore
+import com.visionnative.glasses.photos.MediaGalleryExporter
 import com.visionnative.glasses.network.ServiceFailure
 import com.visionnative.glasses.voice.RecordedClip
 import com.visionnative.glasses.voice.TranscriptionReply
@@ -15,6 +16,7 @@ import com.visionnative.glasses.util.Diagnostics
 
 data class ListeningUi(val session:ListeningSession?=null,val sessions:List<ListeningSession> = emptyList(),val recording:Boolean=false,val transcribing:Boolean=false,val durationMs:Long=0,val peak:Int=0,val message:String="Open a Listening session",val feedbackIndex:Int=-1,val voicePhase:String="READY",val voicePurpose:String="ATTEMPT",val draft:String="",val feedbackBusy:Boolean=false,val transcriptPage:Int=0)
 class ListeningViewModel(application:Application):AndroidViewModel(application){
+    private val galleryExporter=MediaGalleryExporter(application)
     val configuration=CredentialVault(application)
     private val provisioning=CredentialProvisioner(configuration)
     val storage by lazy{ListeningStore(application.noBackupFilesDir)}
@@ -83,28 +85,33 @@ class ListeningViewModel(application:Application):AndroidViewModel(application){
         }}catch(e:CancellationException){throw e}catch(_:Exception){status("TRANSCRIPTION QUEUE ERROR — AUDIO SAVED — RETRY")}finally{mutable.value=state.copy(transcribing=false)}}
     }
     fun retryTranscription(){if(state.session==null)return;scope.launch{try{update(ListeningRules::retry);allowedSync=true;resumeSync();status("TRANSCRIBING SAVED WAV FILES — COMPLETED SEGMENTS SKIPPED")}catch(_:Exception){status("TRANSCRIPTION QUEUE SAVE FAILED — AUDIO KEPT")}}}
+    /** Task photos may be saved while the long recording continues; the session mutex orders them with audio parts. */
     suspend fun saveQuestion(jpeg:ByteArray):Boolean {
-        if(state.recording||state.feedbackBusy)return false
-        return try{mutex.withLock{val s=state.session ?: return@withLock false;val photos=withContext(Dispatchers.IO){photoStore().save(jpeg,null)};val next=s.copy(photos=photos);withContext(Dispatchers.IO){storage.save(next)};mutable.value=state.copy(session=next,sessions=(state.sessions.filter{it.id!=next.id}+next).sortedByDescending{it.createdAt},message="${photos.size} QUESTION PHOTOS SAVED — TRANSCRIPT KEPT");true}}catch(_:Exception){status("QUESTION SAVE FAILED — TRANSCRIPT KEPT");false}
+        if(state.feedbackBusy)return false
+        return try{mutex.withLock{val s=state.session ?: return@withLock false;val photos=withContext(Dispatchers.IO){photoStore().save(jpeg,null)};val next=s.copy(photos=photos);withContext(Dispatchers.IO){storage.save(next)};val exported=withContext(Dispatchers.IO){galleryExporter.publish(photos.last().id,jpeg)};mutable.value=state.copy(session=next,sessions=(state.sessions.filter{it.id!=next.id}+next).sortedByDescending{it.createdAt},message="${photos.size} QUESTION PHOTOS SAVED — TRANSCRIPT KEPT\n${exported.display()}");true}}catch(_:Exception){status("QUESTION SAVE FAILED — TRANSCRIPT KEPT");false}
     }
     fun deleteLastQuestion(){if(state.recording||state.feedbackBusy)return;scope.launch{mutex.withLock{try{val s=state.session ?: return@withLock;val last=s.photos.lastOrNull() ?: return@withLock;val photos=withContext(Dispatchers.IO){photoStore().delete(last.id)};val next=s.copy(photos=photos);withContext(Dispatchers.IO){storage.save(next)};mutable.value=state.copy(session=next,sessions=(state.sessions.filter{it.id!=next.id}+next).sortedByDescending{it.createdAt},message="LAST QUESTION DELETED — TRANSCRIPT KEPT")}catch(_:Exception){status("QUESTION DELETE FAILED")}}}}
     fun prepareVoice(purpose:String){if(state.recording||state.feedbackBusy)return;mutable.value=state.copy(voicePhase="READY",voicePurpose=purpose,draft="",message="TAP TO SPEAK — ${if(purpose=="ATTEMPT")"YOUR ATTEMPTED ANSWERS" else "FOLLOW-UP QUESTION"}\nRecording is transcribed before you confirm.")}
     fun voiceStart(){mutable.value=state.copy(voicePhase="LISTENING",message="● MICROPHONE ON — TAP STOP WHEN FINISHED")}
     fun voiceProcessing(){mutable.value=state.copy(voicePhase="PROCESSING",message="PROCESSING AUDIO — TUTOR NOT CALLED")}
     fun transcript(reply:TranscriptionReply){if(!com.visionnative.glasses.voice.TranscriptRules.valid(reply.text)){voiceError("EMPTY TRANSCRIPT — RETRY");return};mutable.value=state.copy(voicePhase="CONFIRM",draft=reply.text,message="REVIEW BEFORE CONFIRMING:\n${reply.text}")}
-    suspend fun transcribeVoice(clip:RecordedClip){try{if(state.session==null)return;transcript(withTimeout(65000){api.transcribe(clip.file)})}catch(e:CancellationException){if(e is TimeoutCancellationException)voiceError("VOICE TRANSCRIPTION TIMEOUT — RETRY")else throw e}catch(e:Exception){voiceError((e as? ServiceFailure)?.message ?: "VOICE TRANSCRIPTION FAILED")}finally{clip.file.delete()}}
+    suspend fun transcribeVoice(clip:RecordedClip){try{if(state.session==null)return;transcript(withTimeout(150000){api.transcribe(clip.file)})}catch(e:CancellationException){if(e is TimeoutCancellationException)voiceError("VOICE TRANSCRIPTION TIMEOUT — RETRY")else throw e}catch(e:Exception){voiceError((e as? ServiceFailure)?.message ?: "VOICE TRANSCRIPTION FAILED")}finally{clip.file.delete()}}
     fun voiceError(text:String){mutable.value=state.copy(voicePhase="ERROR",message=text)}
     fun saveAttempt(){if(state.voicePhase!="CONFIRM"||state.voicePurpose!="ATTEMPT")return;val draft=state.draft;mutable.value=state.copy(voicePhase="SAVING");scope.launch{try{update{it.copy(attemptedAnswers=(it.attemptedAnswers+"\n"+draft).trim())};mutable.value=state.copy(voicePhase="READY",draft="",message="ATTEMPT SAVED — SELECT GET FEEDBACK WHEN READY")}catch(_:Exception){voiceError("ATTEMPT SAVE FAILED / MAXIMUM LENGTH REACHED")}}}
     fun clearAttempts(){if(state.recording||state.feedbackBusy)return;scope.launch{try{update{it.copy(attemptedAnswers="")};status("ATTEMPTS CLEARED — TRANSCRIPT KEPT")}catch(_:Exception){status("ATTEMPT CLEAR FAILED")}}}
-    fun canFeedback():Boolean {val s=state.session ?: return false;return !state.recording&&!state.feedbackBusy&&s.history.size<ListeningRules.MAX_TURNS&&ListeningRules.complete(s)&&ListeningRules.transcript(s).isNotBlank()&&s.photos.isNotEmpty()&&s.attemptedAnswers.isNotBlank()}
+    fun canFeedback():Boolean {val s=state.session ?: return false;return !state.recording&&!state.feedbackBusy&&s.history.size<ListeningRules.MAX_TURNS&&ListeningRules.complete(s)&&ListeningRules.transcript(s).isNotBlank()&&s.photos.isNotEmpty()}
+    /** Why the AI answers cannot be requested yet, or null when ready. */
+    fun answersBlocker():String? {val s=state.session ?: return "LISTENING SESSION NOT LOADED";return when{state.recording->"STOP RECORDING FIRST";state.feedbackBusy->"AI IS ALREADY ANSWERING";s.segments.isEmpty()->"RECORD THE AUDIO FIRST";pending>0->"WAIT: $pending PART(S) STILL TRANSCRIBING";!ListeningRules.complete(s)||ListeningRules.transcript(s).isBlank()->"TRANSCRIPT EMPTY / INCOMPLETE — CHECK MORE > TRANSCRIPTION STATUS";s.photos.isEmpty()->"TAKE A PHOTO OF THE TASKS FIRST";s.history.size>=ListeningRules.MAX_TURNS->"20-ANSWER LIMIT — START A NEW SESSION";else->null}}
+    /** True when the newest AI reply already covers exactly this transcript and these task photos. */
+    fun answersCurrent():Boolean {val s=state.session ?: return false;val t=s.history.lastOrNull() ?: return false;return t.transcriptHash==ListeningRules.transcriptHash(s)&&t.photoIds==s.photos.map{it.id}&&t.attempts==s.attemptedAnswers}
     fun getFeedback(model:String,followUp:Boolean=false){
         if((state.session?.history?.size ?: 0)>=ListeningRules.MAX_TURNS){status("20-FEEDBACK LIMIT — KEEP THIS HISTORY AND START A NEW SESSION");return}
-        if(!canFeedback()){status("STOP RECORDING, FINISH TRANSCRIPTION, SAVE QUESTIONS AND ATTEMPTED ANSWERS FIRST");return}
-        val s=state.session!!;val viewed=state.feedbackIndex;val prompt=if(followUp)state.draft else "Give feedback on my attempted listening-practice answers using transcript evidence."
+        if(!canFeedback()){status(answersBlocker() ?: "STOP RECORDING AND FINISH TRANSCRIPTION FIRST");return}
+        val s=state.session!!;val viewed=state.feedbackIndex;val prompt=if(followUp)state.draft else if(s.attemptedAnswers.isBlank())"Answer every question in the task photos using the transcript. Give the answer for each question first, then a short reason with transcript evidence." else "Give feedback on my attempted listening-practice answers using transcript evidence."
         if(followUp&&(state.voicePhase!="CONFIRM"||state.voicePurpose!="FOLLOWUP"))return
-        mutable.value=state.copy(feedbackBusy=true,message="GETTING PRACTICE FEEDBACK — LIMIT 180 SECONDS")
+        mutable.value=state.copy(feedbackBusy=true,message=if(s.attemptedAnswers.isBlank()&&!followUp)"AI IS ANSWERING THE TASKS — UP TO 3 MINUTES" else "GETTING PRACTICE FEEDBACK — LIMIT 180 SECONDS")
         feedbackJob=scope.launch{try{val reply=withTimeout(180000){api.feedback(s,prompt,model,photoStore(),viewed)};val t=PracticeTurn(UUID.randomUUID().toString(),prompt,s.attemptedAnswers,reply.answer,ListeningRules.transcriptHash(s),s.photos.map{it.id},model)
-            withContext(NonCancellable){update{current->require(current.id==s.id);current.copy(history=current.history+t)}};mutable.value=state.copy(feedbackIndex=state.session!!.history.lastIndex,draft="",voicePhase="READY",message="PRACTICE FEEDBACK RECEIVED")}
+            withContext(NonCancellable){update{current->require(current.id==s.id);current.copy(history=current.history+t)}};mutable.value=state.copy(feedbackIndex=state.session!!.history.lastIndex,draft="",voicePhase="READY",message="AI ANSWERS READY — SWIPE TO READ")}
             catch(e:CancellationException){if(e is TimeoutCancellationException)status("FEEDBACK TIMEOUT — SESSION KEPT")else throw e}
             catch(e:Exception){status((e as? ServiceFailure)?.message ?: "FEEDBACK INVALID / SAVE FAILED — SESSION KEPT")}
             finally{mutable.value=state.copy(feedbackBusy=false)}}
@@ -113,7 +120,8 @@ class ListeningViewModel(application:Application):AndroidViewModel(application){
     fun transcriptPage(delta:Int){val last=((state.session?.segments?.size ?: 0)-1).coerceAtLeast(0)/5;mutable.value=state.copy(transcriptPage=(state.transcriptPage+delta).coerceIn(0,last))}
     fun transcriptText():String {val s=state.session ?: return "NO SESSION";val page=s.segments.drop(state.transcriptPage*5).take(5);return "TRANSCRIPT — PAGE ${state.transcriptPage+1}/${((s.segments.size+4)/5).coerceAtLeast(1)}\n"+page.joinToString("\n\n"){a->"SEGMENT ${a.index+1} / ${a.durationMs/1000}s / ${a.status}${if(a.uncertain)" — UNCERTAIN / NO SPEECH" else ""}\n"+a.text}}
     fun feedback(delta:Int){val last=state.session?.history?.lastIndex ?: -1;mutable.value=state.copy(feedbackIndex=if(last<0)-1 else(state.feedbackIndex+delta).coerceIn(0,last))}
-    fun feedbackText():String {val s=state.session ?: return "NO SESSION";val turn=s.history.getOrNull(state.feedbackIndex) ?: return "NO FEEDBACK YET";return "FEEDBACK ${state.feedbackIndex+1}/${s.history.size}\nYOUR QUESTION: ${turn.prompt}\nYOUR ATTEMPTS: ${turn.attempts}\n\n"+ListeningFeedback.parse(turn.response,s.id,s.segments)}
+    fun feedbackText():String {val s=state.session ?: return "NO SESSION";val turn=s.history.getOrNull(state.feedbackIndex) ?: return "NO FEEDBACK YET";val head=if(turn.attempts.isBlank()&&turn.prompt.startsWith("Answer every question"))"AI ANSWERS ${state.feedbackIndex+1}/${s.history.size}\n\n" else "FEEDBACK ${state.feedbackIndex+1}/${s.history.size}\nYOUR QUESTION: ${turn.prompt}\nYOUR ATTEMPTS: ${turn.attempts.ifBlank{"none"}}\n\n"
+        return head+ListeningFeedback.parse(turn.response,s.id,s.segments)}
     fun setup(){val code=provisioning.start(scope){status(it)};status("LISTENING USB SETUP CODE: $code\nRun scripts/provision-api-key.py on Mac. Uses the same encrypted OpenAI key as existing features.")}
     fun closeSetup(){provisioning.close()}
     fun connectionStatus()=if(configuration.hasKey())"OPENAI KEY STORED (ENCRYPTED) — DIRECT HTTPS / NO BACKEND" else "OPENAI KEY NOT SET"

@@ -1,3 +1,5 @@
+> Current APK: **0.7.1 / versionCode17**, same package/signature. Install with `-r`; do not uninstall to update. [Geometry verification and commands](GEOMETRY_RECOVERY.md).
+
 # Installation and signing — personal build 0.2.1 (5)
 
 Application ID stays `com.visionnative.glasses`; minimum Android API 26, target/compile 34. User-reported real glasses API is 32. Debug signing identity stays the original certificate (SHA256 `6547dfa3f6b89a381cb94ee8bbc2690ab316da2d618a6dbc393248bcfa0a1dfc`).

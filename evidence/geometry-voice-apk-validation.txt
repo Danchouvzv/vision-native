@@ -1,0 +1,8 @@
+PASS real APK CRC / package / 0.5.1 versionCode9 / minSDK26 targetSDK34
+PASS original signing certificate; signature schemes verified by apksigner
+PASS RECORD_AUDIO declaration, speech-service visibility query, no background service
+PASS native voice/context classes and documented transcription model packaged
+PASS offline math assets match current source; no embedded audio or credential-shaped token
+PASS exact source hashes: CameraController, PhotoStore, InputRouter/NavigationGate, CredentialVault, GeometryDiagramView (MathFormulaView intentionally updated)
+APK bytes: 3620646
+SHA256: 72d2e154ca1bfa1c121d4f27eed4fc82631bf074fac6952c9188fc2181aba0c2

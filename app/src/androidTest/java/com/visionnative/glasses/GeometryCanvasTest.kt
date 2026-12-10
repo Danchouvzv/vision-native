@@ -31,5 +31,12 @@ class GeometryCanvasTest:InstrumentationTestCase() {
         val solid=draw(scene("segment"));val dashed=draw(scene("hidden_edge"))
         try { val a=lit(solid);val b=lit(dashed);assertTrue(b>20);assertTrue("Hidden edge should contain gaps",b<a*.9) }finally{solid.recycle();dashed.recycle()}
     }
+    fun testStereometryWithoutDimensionsHasNativeStrokes(){
+        for(kind in listOf("rectangular_prism","regular_pyramid","cylinder")){
+            val params=if(kind=="regular_pyramid")listOf("sides" to "4")else emptyList()
+            val image=draw(GeometryRequests.resolve(kind,params,"ru").scene)
+            try{assertTrue("Missing schematic strokes for $kind",lit(image)>150)}finally{image.recycle()}
+        }
+    }
     fun testEmptyDiagramHasReadableFallback(){val viewResult:Bitmap=draw(null);try{assertTrue(lit(viewResult)>0)}finally{viewResult.recycle()}}
 }

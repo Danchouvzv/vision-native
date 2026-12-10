@@ -41,13 +41,18 @@ main = root / 'app/src/main/java/com/visionnative/glasses'
 tests = root / 'app/src/test/java/com/visionnative/glasses'
 core = work / 'core'
 pure_math = [p for p in (main / 'math').glob('*.kt') if p.name not in {'MathFormulaView.kt', 'MathResultPanel.kt'}]
-pure_geometry = [main / 'geometry/GeometryScene.kt', main / 'geometry/GeometryExamples.kt']
-compile([main / 'model/StateMachine.kt', main / 'model/OpenAiProbeReport.kt', main / 'input/InputRouter.kt', main / 'ai/ResponsesProtocol.kt', main / 'ai/CredentialRules.kt', main / 'network/ServiceFailure.kt', tests / 'CoreChecks.kt', tests / 'ResponsesChecks.kt', tests / 'MathChecks.kt', tests / 'VoiceChecks.kt', tests / 'ListeningChecks.kt', *pure_math, *pure_geometry, main / 'voice/Conversation.kt', main / 'voice/FollowUpProtocol.kt', main / 'voice/AudioProtocol.kt', main / 'voice/AudioFiles.kt', *[main / ('listening/' + n) for n in ['ListeningSession.kt','ListeningFeedback.kt','AudioBackup.kt']]], [*stdlib, *gson], core)
+pure_geometry = [main / 'geometry/GeometryScene.kt', main / 'geometry/GeometryExamples.kt', main / 'geometry/GeometryConstructions.kt', main / 'geometry/SolidSchematics.kt']
+compile([main / 'model/StateMachine.kt', main / 'photos/PhotoExport.kt', main / 'model/OpenAiProbeReport.kt', main / 'input/InputRouter.kt', main / 'ai/ResponsesProtocol.kt', main / 'ai/WritingKit.kt', main / 'ai/AnalysisRecovery.kt', main / 'ai/MathReceipt.kt', main / 'ai/CredentialRules.kt', main / 'network/ServiceFailure.kt', tests / 'CoreChecks.kt', tests / 'ResponsesChecks.kt', tests / 'MathChecks.kt', tests / 'GeometryRecoveryChecks.kt', tests / 'GeometryConstructionChecks.kt', tests / 'StereometryChecks.kt', tests / 'PhotoExportChecks.kt', tests / 'VoiceChecks.kt', tests / 'ListeningChecks.kt', tests / 'CsChecks.kt', main / 'ai/CsContract.kt', main / 'ai/CsSample.kt', *pure_math, *pure_geometry, main / 'voice/Conversation.kt', main / 'voice/FollowUpProtocol.kt', main / 'voice/AudioProtocol.kt', main / 'voice/AudioFiles.kt', *[main / ('listening/' + n) for n in ['ListeningSession.kt','ListeningFeedback.kt','AudioBackup.kt']]], [*stdlib, *gson], core)
 subprocess.run([java, '-cp', os.pathsep.join(map(str, [core, *stdlib, *gson])), 'com.visionnative.glasses.CoreChecks'], check=True)
 subprocess.run([java, '-cp', os.pathsep.join(map(str, [core, *stdlib, *gson])), 'com.visionnative.glasses.ResponsesChecks'], check=True)
 subprocess.run([java, '-cp', os.pathsep.join(map(str, [core, *stdlib, *gson])), 'com.visionnative.glasses.MathChecks'], check=True)
 subprocess.run([java, '-cp', os.pathsep.join(map(str, [core, *stdlib, *gson])), 'com.visionnative.glasses.VoiceChecks'], check=True)
 subprocess.run([java, '-cp', os.pathsep.join(map(str, [core, *stdlib, *gson])), 'com.visionnative.glasses.ListeningChecks'], check=True)
+subprocess.run([java, '-cp', os.pathsep.join(map(str, [core, *stdlib, *gson])), 'com.visionnative.glasses.CsChecks'], check=True)
+subprocess.run([java, '-cp', os.pathsep.join(map(str, [core, *stdlib, *gson])), 'com.visionnative.glasses.GeometryRecoveryChecks'], check=True)
+subprocess.run([java, '-cp', os.pathsep.join(map(str, [core, *stdlib, *gson])), 'com.visionnative.glasses.GeometryConstructionChecks'], check=True)
+subprocess.run([java, '-cp', os.pathsep.join(map(str, [core, *stdlib, *gson])), 'com.visionnative.glasses.StereometryChecks'], check=True)
+subprocess.run([java, '-cp', os.pathsep.join(map(str, [core, *stdlib, *gson])), 'com.visionnative.glasses.PhotoExportChecks'], check=True)
 if '--core-only' in sys.argv:
     sys.exit(0)
 dependencies = [*stdlib, *gson]

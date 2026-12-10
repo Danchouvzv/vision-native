@@ -11,6 +11,7 @@ import com.visionnative.glasses.math.*
 import com.visionnative.glasses.network.ServiceFailure
 import com.visionnative.glasses.network.OpenAiConnectivityProbe
 import com.visionnative.glasses.photos.PhotoStore
+import com.visionnative.glasses.photos.MediaGalleryExporter
 import com.visionnative.glasses.util.Diagnostics
 import kotlinx.coroutines.*
 import com.visionnative.glasses.voice.*
@@ -18,13 +19,23 @@ import java.util.UUID
 
 class SessionViewModel(application: Application) : AndroidViewModel(application) {
     val store = PhotoStore(application.filesDir)
+    private val galleryExporter=MediaGalleryExporter(application)
     val vault = CredentialVault(application)
     val aiSettings = AiSettings(application)
     private val ai = OpenAiClient(application, vault)
     private val provisioner = CredentialProvisioner(vault)
     private var analysisPhotos = emptyList<Photo>()
     var mathDemo = false; private set
+    /** Offline computer-science sample shown on RESULT: no API call, no voice or history actions. */
+    var csDemo = false; private set
+    private var solidDemo=false
+    private var physicsDemo=false
+    val demoTitle get()=if(physicsDemo)"PHYSICS SAMPLE — NOT AI" else "LOCAL MATH DEMO — NOT AI"
+    private val localDemo get()=if(physicsDemo)MathDemo.physics else if(solidDemo)MathDemo.stereometry else MathDemo.document
     var lastUsage: ApiUsage? = null; private set
+    private val receipts=MathReceiptStore(application.noBackupFilesDir)
+    private var receivedMath:MathReceipt?=null
+    val canReplayMath get()=receivedMath?.matches(state.photos.map{it.id})==true
     private val conversations=ConversationStore(application)
     private val viewPrefs=application.getSharedPreferences("tutor-view",0)
     var conversation:ConversationSession?=null;private set
@@ -33,8 +44,8 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
     var selectedQuestion=0;private set
     val currentFollowUp get()=activeTurnId?.let{followCache[it]}
     val answerLabel get()=if(mathDemo)"LOCAL DEMO — NOT AI" else "Q${conversation?.let{ConversationRules.questionNumber(it,selectedQuestion)} ?: state.mathematics?.questions?.getOrNull(selectedQuestion)?.number ?: "1"} | "+(activeTurnId?.let{id->"FOLLOW-UP ${conversation?.turns?.indexOfFirst{it.id==id}?.plus(1)}"} ?: "ORIGINAL ANSWER")
-    val displayedMath: MathDocument? get() = if(mathDemo)MathDemo.document else if(activeTurnId!=null)currentFollowUp?.math else state.mathematics
-    val displayedText: String get() = if(mathDemo)MathDemo.document.readableText()else currentFollowUp?.let{listOf(it.explanation,it.answerText,it.math?.readableText().orEmpty(),if(it.requiresVisualReview)"REATTACH PHOTO TO CHECK: ${it.visualReason}" else "").filter{part->part.isNotBlank()}.joinToString("\n\n")} ?: state.result
+    val displayedMath: MathDocument? get() = if(mathDemo)localDemo else if(activeTurnId!=null)currentFollowUp?.math else state.mathematics
+    val displayedText: String get() = if(csDemo)com.visionnative.glasses.ai.CsSample.json else if(mathDemo)localDemo.readableText()else currentFollowUp?.let{listOf(it.explanation,it.answerText,it.math?.readableText().orEmpty(),if(it.requiresVisualReview)"REATTACH PHOTO TO CHECK: ${it.visualReason}" else "").filter{part->part.isNotBlank()}.joinToString("\n\n")} ?: state.result
     var transcript="";private set
     var transcriptionUsage:String?=null;private set
     var attachVoicePhotos=false;private set
@@ -58,9 +69,12 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
         return if(revised==null)"ORIGINAL DIAGRAM" else "REVISED DIAGRAM — FOLLOW-UP ${c.turns.indexOf(revised)+1} / ORIGINAL KEPT"
     }
     fun selectQuestion(index:Int){if(activeTurnId==null&&!mathDemo){selectedQuestion=index;rememberView()}}
-    private fun invalidateConversation(){conversation=null;activeTurnId=null;selectedQuestion=0;followCache.clear();runCatching{conversations.delete()}}
+    private fun invalidateConversation(){receivedMath=null;runCatching{receipts.clear()};pendingAnswer=null;analysisNotice="";conversation=null;activeTurnId=null;selectedQuestion=0;followCache.clear();runCatching{conversations.delete()}}
 
-    fun showMathDemo() { mathDemo=true;move(Screen.MATH_RESULT,"LOCAL DEMO — NOT AI OUTPUT") }
+    fun showPhysicsDemo(){csDemo=false;physicsDemo=true;solidDemo=false;mathDemo=true;move(Screen.MATH_RESULT,"PHYSICS SAMPLE — NOT AI")}
+    fun showStereometryDemo(){physicsDemo=false;solidDemo=true;mathDemo=true;move(Screen.MATH_RESULT,"OFFLINE STEREOMETRY CHECK — NOT AI")}
+    fun showCsDemo(){csDemo=true;mathDemo=false;move(Screen.RESULT,"COMPUTER SCIENCE SAMPLE — NOT AI")}
+    fun showMathDemo() { csDemo=false;physicsDemo=false;solidDemo=false;mathDemo=true;move(Screen.MATH_RESULT,"LOCAL DEMO — NOT AI OUTPUT") }
     fun setSubject(value:LearningSubject) { aiSettings.subject=value;message("SUBJECT: ${value.title}\nModel: ${aiSettings.currentModel}") }
     fun showSavedResult() { move(if(displayedMath!=null)Screen.MATH_RESULT else Screen.RESULT) }
     private val openAiProbe = OpenAiConnectivityProbe(application)
@@ -71,12 +85,37 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
     private val machine = StateMachine()
     private var operation: Job? = null
     private var storageBusy = false
+    private data class PendingAnswer(val prepared:PreparedAnalysis,val subject:LearningSubject,val photos:List<Photo>,val model:String,val responseId:String)
+    private var pendingAnswer:PendingAnswer?=null
+    var analysisNotice="";private set
+    val needsAnswerSave get()=pendingAnswer!=null
+    private fun saveReceived(answer:PendingAnswer):CommitOutcome<ConversationSession> = AnalysisRecovery.commit(answer.prepared,
+        {store.saveAnswer(it)},
+        {ConversationRules.create(answer.subject,answer.photos,answer.prepared.saved,answer.model,answer.responseId)},
+        {conversations.save(it)},
+        {phase,error->Diagnostics.failure("ANALYSIS_SAVE_FAILED",phase.name,error)})
+    private fun applyReceived(answer:PendingAnswer,outcome:CommitOutcome<ConversationSession>){
+        conversation=outcome.context;followCache.clear();activeTurnId=null;selectedQuestion=0
+        pendingAnswer=if(outcome.answerSaved&&outcome.contextSaved)null else answer
+        analysisNotice=when{!outcome.answerSaved->"RECEIVED AI ANSWER NOT SAVED — USE SAVE RECEIVED ANSWER";!outcome.contextSaved->"ANSWER SAVED — VOICE HISTORY NOT SAVED / RETRY SAVE";else->""}
+        runCatching{rememberView()}.onFailure{Diagnostics.failure("CONTEXT_VIEW_SAVE_FAILED",AnalysisPhase.SAVING_CONTEXT.name,it)}
+        val target=if(answer.prepared.mathematics!=null)Screen.MATH_RESULT else Screen.RESULT
+        if(!machine.move(target)){Diagnostics.event("TRANSITION_REJECTED","from=${state.screen} to=$target");return}
+        mutable.value=state.copy(screen=target,result=answer.prepared.readable,mathematics=answer.prepared.mathematics,message=analysisNotice.ifBlank{"ANALYSIS COMPLETE"})
+    }
+    fun retryReceivedSave(){
+        val answer=pendingAnswer ?: return
+        if(storageBusy||operation?.isActive==true)return
+        if(answer.photos!=state.photos){pendingAnswer=null;analysisNotice="";message("PHOTOS CHANGED — RECEIVED ANSWER CANNOT BE REBOUND");return}
+        storageBusy=true
+        scope.launch{try{withContext(NonCancellable){val outcome=withContext(Dispatchers.IO){saveReceived(answer)};storageBusy=false;applyReceived(answer,outcome)}}finally{storageBusy=false}}
+    }
     var replacement: String? = null
         private set
     init {
         scope.launch {
             try {
-                val restored = withContext(Dispatchers.IO) { val loaded=store.load(); runCatching{WaveRecorder.cleanup(getApplication())}; val math=runCatching { MathSavedResult.decode(loaded.second) }.getOrNull();
+                val restored = withContext(Dispatchers.IO) { val loaded=store.load();receivedMath=receipts.load(loaded.first.map{it.id}); runCatching{WaveRecorder.cleanup(getApplication())}; val math=runCatching { MathSavedResult.decode(loaded.second) }.getOrNull();
                     conversation=runCatching{conversations.load()?.takeIf{ConversationRules.matches(it,loaded.first,loaded.second)}}.getOrNull()
                     if(conversation==null&&loaded.second.isNotBlank()&&loaded.first.isNotEmpty()){
                         conversation=runCatching{ConversationRules.create(if(math!=null)aiSettings.subject.takeIf{it.isMath} ?: LearningSubject.MATHEMATICS else LearningSubject.GENERAL,loaded.first,loaded.second,aiSettings.currentModel,null)}.getOrNull()
@@ -93,6 +132,7 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
     fun move(screen: Screen, message: String = "") {
         if (storageBusy) return
         if(screen!=Screen.MATH_RESULT&&screen!=Screen.RESULT)mathDemo=false
+        if(screen!=Screen.RESULT)csDemo=false
         if (state.screen == Screen.API_KEY_SETTINGS && screen != Screen.API_KEY_SETTINGS) provisioner.close()
         if (!machine.move(screen)) { Diagnostics.event("TRANSITION_REJECTED", "from=${state.screen} to=$screen"); return }
         mutable.value = state.copy(screen = screen, message = message)
@@ -119,15 +159,27 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
         storageBusy = true
         try {
             withContext(NonCancellable) {
+                val oldIds=state.photos.map{it.id}.toSet()
                 val photos = withContext(Dispatchers.IO) { store.save(bytes, replacement).also{invalidateConversation()} }
+                val saved=photos.first{it.id !in oldIds}
+                val exported=withContext(Dispatchers.IO){galleryExporter.publish(saved.id,bytes)}
                 mutable.value = state.copy(photos = photos, result = "", mathematics = null, selectedPhoto = state.selectedPhoto.coerceIn(0, photos.lastIndex.coerceAtLeast(0)))
                 storageBusy = false
-                move(Screen.CAPTURE_SUCCESS, "${photos.size} PHOTO${if (photos.size == 1) "" else "S"} SAVED")
+                move(Screen.CAPTURE_SUCCESS, "${photos.size} PHOTO${if (photos.size == 1) "" else "S"} SAVED\n${exported.display()}")
                 Diagnostics.event("CAPTURE_SUCCESS", "count=${photos.size}")
                 move(Screen.HOME, state.message)
             }
         } catch (e: Exception) { storageBusy = false; cameraError("SAVE FAILED — ${e.javaClass.simpleName}") }
         finally { storageBusy = false; replacement = null }
+    }
+    fun exportSessionPhotos(){
+        if(storageBusy||operation?.isActive==true||state.photos.isEmpty())return
+        val photos=state.photos.toList();storageBusy=true
+        scope.launch{try{
+            val results=withContext(Dispatchers.IO){photos.map{photo->galleryExporter.publish(photo.id,store.file(photo).readBytes())}}
+            val ready=results.count{it.state in setOf(com.visionnative.glasses.photos.PhotoExportState.READY_FOR_IMPORT,com.visionnative.glasses.photos.PhotoExportState.ALREADY_EXPORTED)}
+            message("$ready/${photos.size} PHOTOS EXPORTED OR PREVIOUSLY EXPORTED\nIMPORT IN HI ROKID — IPHONE SAVE NOT VERIFIED")
+        }catch(e:CancellationException){throw e}catch(e:Exception){message("GALLERY EXPORT FAILED — PRIVATE PHOTOS KEPT")}finally{storageBusy=false}}
     }
     fun selectPhoto(index: Int) { if (state.photos.isEmpty()) return; mutable.value = state.copy(selectedPhoto = index.coerceIn(0, state.photos.lastIndex)); move(Screen.PHOTO_DETAIL) }
     fun deleteSelected() = mutate { store.delete(state.photos[state.selectedPhoto].id) }
@@ -199,39 +251,68 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
         if (photos.isEmpty() || photos.map { it.id } != state.photos.map { it.id }) { back(); message("PHOTOS CHANGED — SELECT ANALYZE AGAIN"); return }
         move(Screen.NETWORK_CHECK, "CHECKING NETWORK AND SAVED KEY…")
         if (state.screen != Screen.NETWORK_CHECK) return
+        val subject=aiSettings.subject
+        val model=aiSettings.currentModel
         operation = scope.launch {
+            val phase=java.util.concurrent.atomic.AtomicReference(AnalysisPhase.VALIDATING_PHOTOS)
+            fun checkpoint(value:AnalysisPhase){phase.set(value);Diagnostics.event("ANALYSIS_PHASE","stage=${value.name}")}
             try {
-                withTimeout(180_000) {
+                val limitMs=if(subject.structured)(OpenAiClient.MATH_WAIT_SECONDS+30)*1000 else 180_000L
+                val answer=withTimeout(limitMs) {
                     if (!ai.connected()) throw ServiceFailure("NO_NETWORK", "NO NETWORK — PHOTOS SAVED")
                     if (!vault.hasKey()) throw ServiceFailure("KEY_MISSING", "API KEY NOT SET — OPEN API KEY SETTINGS")
-                    move(Screen.ANALYZING, "ANALYZING ${photos.size} PHOTO${if (photos.size == 1) "" else "S"}…\nBACK: CANCEL — limit 180 seconds")
-                    val subject=aiSettings.subject
-                    val reply = ai.analyze(photos, store, aiSettings.currentModel,subject)
-                    val math=if(subject.isMath && !reply.refused)withContext(Dispatchers.IO){try { MathContract.parse(reply.answer) }catch(_:Exception){throw ServiceFailure("MATH_FORMAT","MATH RESPONSE INVALID — PHOTOS KEPT — RETRY OR SELECT GENERAL")}}else null
-                    val persisted=if(math!=null)MathSavedResult.PREFIX+reply.answer else reply.answer
-                    val readable=math?.readableText() ?: reply.answer
-                    lastUsage=reply.usage
-                    storageBusy = true
-                    try {
-                        withContext(NonCancellable) {
-                            withContext(Dispatchers.IO) { store.saveAnswer(persisted)
-                                val c=ConversationRules.create(subject,photos,persisted,aiSettings.currentModel,reply.requestId)
-                                runCatching{conversations.save(c)};conversation=c;followCache.clear();activeTurnId=null;selectedQuestion=0
-                            }
-                            rememberView()
-                            mutable.value = state.copy(result = readable,mathematics = math)
-                            storageBusy = false
-                            move(if(math!=null)Screen.MATH_RESULT else Screen.RESULT, "ANALYSIS COMPLETE")
+                    move(Screen.ANALYZING, "ANALYZING ${photos.size} PHOTO${if (photos.size == 1) "" else "S"}…\nBACK: CANCEL — limit ${if(subject.structured)"7 minutes (diagrams and geometry can take several)" else "180 seconds"}")
+                    val reply=ai.analyze(photos,store,model,subject,::checkpoint)
+                    checkpoint(AnalysisPhase.PARSING_MATH)
+                    val prepared=withContext(Dispatchers.IO){
+                        if(subject.isMath){
+                            val receipt=MathReceipt(photos.map{it.id},subject,model,reply);receivedMath=receipt
+                            runCatching{receipts.save(receipt)}.onFailure{Diagnostics.failure("MATH_RECEIPT_SAVE_FAILED","PARSING_MATH",it)}
                         }
-                    } finally { storageBusy = false }
+                        AnalysisRecovery.prepare(reply,subject)
+                    }
+                    lastUsage=reply.usage
+                    PendingAnswer(prepared,subject,photos,model,reply.requestId)
                 }
-            } catch (_: TimeoutCancellationException) { failAnalysis("ANALYSIS TIMEOUT — RETRY / BACK", "TIMEOUT") }
-            catch (e: CancellationException) { throw e }
-            catch (e: ServiceFailure) { failAnalysis(e.message ?: "OPENAI REQUEST FAILED", e.code) }
-            catch (_: Exception) { failAnalysis("ANALYSIS FAILED — PHOTOS SAVED — RETRY / BACK", "LOCAL_FAILURE") }
+                // The request deadline must not replace a received answer with a timeout during local persistence.
+                storageBusy=true
+                try{withContext(NonCancellable){
+                    checkpoint(AnalysisPhase.SAVING_ANSWER)
+                    val outcome=withContext(Dispatchers.IO){saveReceived(answer)}
+                    storageBusy=false
+                    checkpoint(AnalysisPhase.SHOWING_RESULT)
+                    applyReceived(answer,outcome)
+                }}finally{storageBusy=false}
+            }catch(_:TimeoutCancellationException){failAnalysis("ANALYSIS TIMEOUT [${phase.get().name}] — RETRY / BACK","TIMEOUT")}
+            catch(e:CancellationException){throw e}
+            catch(e:Exception){
+                Diagnostics.failure("ANALYSIS_EXCEPTION",phase.get().name,e)
+                val failure=AnalysisRecovery.failure(phase.get(),e)
+                failAnalysis("${failure.message}\nCODE: ${failure.code} | STAGE: ${phase.get().name}",failure.code)
+            }
         }
     }
+
+    /** Reprocess an actual received response locally, including after installing a parser update. */
+    fun replayReceivedMath(){
+        val receipt=receivedMath?.takeIf{it.matches(state.photos.map{p->p.id})} ?: return
+        if(storageBusy||operation?.isActive==true)return
+        val photos=state.photos.toList()
+        operation=scope.launch{
+            try{
+                val prepared=withContext(Dispatchers.IO){AnalysisRecovery.prepare(receipt.reply,receipt.subject)}
+                lastUsage=receipt.reply.usage
+                val answer=PendingAnswer(prepared,receipt.subject,photos,receipt.model,receipt.reply.requestId)
+                storageBusy=true
+                try{withContext(NonCancellable){val outcome=withContext(Dispatchers.IO){saveReceived(answer)};storageBusy=false;applyReceived(answer,outcome)}}finally{storageBusy=false}
+                Diagnostics.event("MATH_LOCAL_REPLAY","networkRequest=false")
+            }catch(e:CancellationException){throw e}
+            catch(e:Exception){val failure=AnalysisRecovery.failure(AnalysisPhase.PARSING_MATH,e);if(state.screen==Screen.ANALYSIS_ERROR)failAnalysis("${failure.message}\nLOCAL REPLAY — NO API REQUEST",failure.code)else message("${failure.message}\nLOCAL REPLAY — NO API REQUEST")}
+        }
+    }
+
     fun openVoice(){
+        if(needsAnswerSave){message("SAVE RECEIVED ANSWER BEFORE VOICE FOLLOW-UP");return}
         if(mathDemo||state.result.isBlank()||operation?.isActive==true||storageBusy){message("OPEN A SAVED REAL ANSWER BEFORE ASKING BY VOICE");return}
         if(conversation==null){
             operation=scope.launch{try{conversation=withContext(Dispatchers.IO){val saved=store.load();ConversationRules.create(if(state.mathematics!=null)aiSettings.subject.takeIf{it.isMath} ?: LearningSubject.MATHEMATICS else LearningSubject.GENERAL,saved.first,saved.second,aiSettings.currentModel,null).also{conversations.save(it)}};prepareVoice()}
@@ -249,7 +330,7 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
     fun toggleVoiceAudio(){voiceForceAudio=!voiceForceAudio;message(if(voiceForceAudio)"OPENAI AUDIO: ON\nTap to record, then STOP. Short WAV is sent to transcription only; tutor waits for confirmation." else "SYSTEM / ON-DEVICE FIRST; OPENAI AUDIO IF UNAVAILABLE")}
     fun voiceListening():Boolean {
         if(state.screen!=Screen.VOICE_READY||operation?.isActive==true||storageBusy)return false
-        transcriptGate.listen();move(Screen.VOICE_LISTENING,"● LISTENING — MICROPHONE ON\nTAP STOP WHEN FINISHED\nMaximum 25 seconds (system service deadline 30s)")
+        transcriptGate.listen();move(Screen.VOICE_LISTENING,"● LISTENING — MICROPHONE ON\nTAP STOP WHEN FINISHED\nMaximum 4 minutes")
         return state.screen==Screen.VOICE_LISTENING
     }
     fun voiceProcessing(){if(state.screen==Screen.VOICE_LISTENING){transcriptGate.processing();move(Screen.VOICE_PROCESSING,"PROCESSING AUDIO — UP TO 55 SECONDS\nNo tutor question sent yet. BACK cancels.")}}
@@ -259,7 +340,7 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
         catch(_:Exception){voiceError("EMPTY TRANSCRIPT — RETRY VOICE")}
     }
     suspend fun transcribeClip(clip:RecordedClip){
-        try{val reply=withTimeout(55_000){ai.transcribe(clip.file)};voiceTranscript(reply)}
+        try{val reply=withTimeout(150_000){ai.transcribe(clip.file)};voiceTranscript(reply)}
         catch(e:CancellationException){if(e is TimeoutCancellationException)voiceError("TRANSCRIPTION TIMEOUT — RETRY VOICE")else throw e}
         catch(e:ServiceFailure){voiceError(e.message ?: "TRANSCRIPTION FAILED — RETRY")}
         catch(_:Exception){voiceError("TRANSCRIPTION FAILED — RETRY VOICE")}
@@ -281,9 +362,9 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
         val text=runCatching{transcriptGate.send()}.getOrElse{return}
         val index=draftQuestion;val parent=draftParent;val attach=attachVoicePhotos;val model=aiSettings.currentModel
         Diagnostics.event("VOICE_QUESTION_CONFIRMED","questionIndex=$index attachPhotos=$attach historyTurns=${c.turns.size}")
-        move(Screen.VOICE_THINKING,"AI THINKING — Q${ConversationRules.questionNumber(c,index)}\nOriginal context included. ${if(attach)"${c.photos.size} PHOTOS ATTACHED" else "NO PHOTOS RESENT"}\nBACK: CANCEL — limit 180 seconds")
+        move(Screen.VOICE_THINKING,"AI THINKING — Q${ConversationRules.questionNumber(c,index)}\nOriginal context included. ${if(attach)"${c.photos.size} PHOTOS ATTACHED" else "NO PHOTOS RESENT"}\nBACK: CANCEL — limit 5 minutes")
         operation=scope.launch{
-            try{withTimeout(180_000){
+            try{withTimeout((OpenAiClient.FOLLOW_UP_WAIT_SECONDS+30)*1000){
                 val reply=ai.followUp(c,index,parent,text,model,store,attach)
                 if(reply.refused)throw ServiceFailure("FOLLOWUP_DECLINED","AI DID NOT RETURN A FOLLOW-UP — ORIGINAL KEPT")
                 val parsed=withContext(Dispatchers.IO){try{FollowUpContract.parse(reply.answer,index,ConversationRules.questionNumber(c,index))}catch(_:Exception){throw ServiceFailure("FOLLOWUP_FORMAT","FOLLOW-UP FORMAT INVALID — ORIGINAL ANSWER / DIAGRAM KEPT")}}

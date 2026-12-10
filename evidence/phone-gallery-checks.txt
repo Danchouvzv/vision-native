@@ -1,0 +1,495 @@
+app/src/main/java/com/visionnative/glasses/ai/ResponsesProtocol.kt:92:45: warning: name shadowed: output
+            val input=n("input_tokens");val output=n("output_tokens");val total=n("total_tokens");require(total==input+output)
+                                            ^
+app/src/test/java/com/visionnative/glasses/MathChecks.kt:51:108: warning: condition 'GeometryValidation.validate(s.copy(constraints=listOf(GeometryConstraint("angle_degrees","rightO","",90.0,"given"),GeometryConstraint("equal_length","SO","OA",null,"derived"))))!=null' is always 'true'
+        test("3D angle_degrees and equal_length accepted as stated facts"){val s=pyramidWithHeight();check(GeometryValidation.validate(s.copy(constraints=listOf(GeometryConstraint("angle_degrees","rightO","",90.0,"given"),GeometryConstraint("equal_length","SO","OA",null,"derived"))))!=null)}
+                                                                                                           ^
+app/src/test/java/com/visionnative/glasses/MathChecks.kt:57:19: warning: condition 'GeometryValidation.validate(s.copy(constraints=listOf(GeometryConstraint("parallel",e[0].id,twin.id,null,"given"))))!=null' is always 'true'
+            check(GeometryValidation.validate(s.copy(constraints=listOf(GeometryConstraint("parallel",e[0].id,twin.id,null,"given"))))!=null)
+                  ^
+app/src/test/java/com/visionnative/glasses/MathChecks.kt:59:97: warning: condition 'GeometryValidation.validate(c.copy(objects=c.objects+GeometryObject.Label("r","dimension_label","front","r = 5")))!=null' is always 'true'
+        test("label may target arc, angle and polygon"){val c=GeometryExamples.cylinder();check(GeometryValidation.validate(c.copy(objects=c.objects+GeometryObject.Label("r","dimension_label","front","r = 5")))!=null)
+                                                                                                ^
+app/src/test/java/com/visionnative/glasses/MathChecks.kt:60:19: warning: condition 'GeometryValidation.validate(tri.copy(objects=tri.objects+listOf(GeometryObject.Label("a","label","rightB","90°"),GeometryObject.Polygon("T",listOf("A","B","C")),GeometryObject.Label("t","label","T","S = 24"))))!=null' is always 'true'
+            check(GeometryValidation.validate(tri.copy(objects=tri.objects+listOf(GeometryObject.Label("a","label","rightB","90°"),GeometryObject.Polygon("T",listOf("A","B","C")),GeometryObject.Label("t","label","T","S = 24"))))!=null)}
+                  ^
+app/src/test/java/com/visionnative/glasses/StereometryChecks.kt:68:60: warning: unnecessary non-null assertion (!!) on a non-null receiver of type GeometryScene
+            check(question.warnings.contains(question.scene!!.description))
+                                                           ^
+app/src/test/java/com/visionnative/glasses/VoiceChecks.kt:85:180: warning: name shadowed: t
+        test("history truncation keeps current diagram version explicitly"){var s=ConversationRules.append(c,turn(kind="diagram_update"));var last=s.turns.last().id;repeat(7){val t=turn(parent=last);s=ConversationRules.append(s,t);last=t.id};val context=FollowUpProtocol.context(s,0,last);check(context["omitted_older_turns"].asInt==2);check(context.getAsJsonObject("currently_viewed_diagram")["description"].asString.contains("Altitude"))}
+                                                                                                                                                                                   ^
+PASS capture cannot jump directly to analyzing
+PASS camera explicit ready/capture/success path
+PASS analysis requires preflight
+PASS capture and analysis errors recover
+PASS all in-flight states can cancel home
+PASS one key press emits once on up
+PASS long press repeat suppressed
+PASS successive legitimate taps preserved
+PASS canceled and orphan releases ignored
+PASS unknown vendor codes require mapping
+PASS selection wraps and clamps
+PASS retake replaces intended item without duplication
+PASS missing retake target rejected
+PASS limit enforced on append but not replacement
+PASS key/touch navigation duplicates form one step
+PASS long repeat burst never periodically advances
+PASS opposite navigation direction responds immediately
+PASS navigation filter preserves rapid taps and back
+PASS a distinct swipe after the quiet interval advances once
+PASS filter can be disabled or calibrated for fast swipes
+PASS pause reset preserves first navigation after resume
+PASS reported skipped adjacent menu item regression
+PASS unauthenticated 401 proves DNS TLS HTTPS only
+PASS probe cannot pass without DNS evidence
+PASS probe cannot pass without TLS evidence
+PASS denied HTTP access is not an operational API
+PASS HTTP rate limit stays distinct
+PASS redirects are not accepted as API connectivity proof
+PASS HTTP response needs no fabricated credential or photo
+PASS DNS TLS timeout and no route remain distinct results
+PASS probe is an explicitly opened diagnostic screen
+PASS connection test cannot transition to capture or analysis
+32 core checks passed
+PASS Responses images use documented content and data URLs for all 1 to 6 photos
+PASS request prepares images sequentially in session order
+PASS zero and excessive image counts rejected
+PASS invalid JPEG markers rejected before serialization
+PASS model injection rejected
+PASS JSON quoting preserves Unicode control characters and quotes
+PASS authenticated connection test includes no images
+PASS REST response output messages parsed without SDK convenience fields
+PASS multiple output messages preserve order and paragraphs
+PASS reasoning output is not shown as invented answer
+PASS empty output rejected
+PASS incomplete output rejected rather than accepted as success
+PASS non-completed response rejected
+PASS malformed JSON and HTML response rejected safely
+PASS HTTP401 remains authentication failure even with invalid body
+PASS upstream error message is never exposed
+PASS HTTP403 separated from authentication
+PASS HTTP429 rate limit separated from quota
+PASS billing errors classified independently of HTTP429
+PASS model and malformed request errors separated
+PASS server errors and redirects are not successful responses
+PASS SDK-only output_text cannot masquerade as a REST response
+PASS response ID and object are required
+PASS oversized answer rejected
+PASS non-text content does not become a fabricated answer
+PASS real refusal content remains actual API text
+PASS credential format tested using a generated non-live token
+PASS only shell or root adbd peers may provision
+PASS PIN and packet bounds reject malformed provisioning
+PASS analysis requires explicit confirmation before any preflight
+PASS only approved full flagship models at least GPT5 are selectable
+PASS old weaker stored model migrates while current selection remains valid
+PASS all selectable image models request high reasoning with concise visible output
+PASS reusable developer instructions precede the photograph task
+PASS reasoning models have a separate nonzero test reasoning budget
+PASS a legacy model cannot be submitted even by a stale caller
+36 direct OpenAI protocol/security checks passed (fixtures, not live API)
+PASS LaTeX policy: fraction
+PASS LaTeX policy: nested fraction
+PASS LaTeX policy: nested roots
+PASS LaTeX policy: exponents
+PASS LaTeX policy: subscripts
+PASS LaTeX policy: Greek
+PASS LaTeX policy: angle
+PASS LaTeX policy: trigonometry
+PASS LaTeX policy: integral
+PASS LaTeX policy: derivative
+PASS LaTeX policy: sum
+PASS LaTeX policy: vector
+PASS LaTeX policy: aligned
+PASS invalid LaTeX braces fallback
+PASS unknown command fallback
+PASS unbalanced environments fallback
+PASS dangerous URL/macros rejected
+PASS LaTeX expansion/depth bounds
+PASS readable fallback contains no raw commands
+PASS 6–8–10 reference triangle and right angle
+PASS validated local rectangular prism projection
+PASS validated local cube projection
+PASS validated local triangular prism projection
+PASS validated local pyramid projection
+PASS validated local triangular pyramid projection
+PASS validated local cylinder projection
+PASS validated local frustum projection
+PASS validated local cone projection
+PASS validated local sphere projection
+PASS validated local circle/chord projection
+PASS validated local icosahedron projection
+PASS prism has 12 edges and dashed hidden edges
+PASS icosahedron topology 12 vertices 30 edges
+PASS cylinder rear arc dashed
+PASS undefined point reference rejected
+PASS nonfinite coordinate rejected
+PASS outside coordinate rejected
+PASS empty scene rejected
+PASS duplicate IDs rejected
+PASS complexity limit enforced
+PASS false right angle rejected
+PASS long labels rejected
+PASS circle outside viewport rejected
+PASS false equality marks rejected
+PASS false parallel constraint rejected
+PASS uniform transform preserves aspect and padding
+PASS labels move away from occupied position
+PASS long labels bounded within viewport
+PASS 3D right angle at pyramid height survives projection
+PASS same right angle still rejected on 2d figure
+PASS 3D angle_degrees and equal_length accepted as stated facts
+PASS 3D angle_degrees still needs a value in range
+PASS 3D parallel constraint still checked on screen (affine projection)
+PASS label may target arc, angle and polygon
+PASS label to unknown target still rejected
+PASS visible half-ellipse may touch canvas edge
+PASS full ellipse crossing canvas edge still rejected
+PASS zero-width angle rejected
+PASS small figure in large canvas fills the display
+PASS collinear figure not stretched infinitely
+PASS content fit includes circle extent
+PASS label goes in preferred direction when free
+PASS label turns away when preferred spot occupied
+PASS label avoids crossing a drawn line
+PASS triangular prism vertices separated on screen
+PASS solids centred in canvas
+PASS pyramid apex named S
+PASS cone generators tangent to base ellipse
+PASS valid structured Kazakh response
+PASS all three languages and multiple questions
+PASS null diagram valid
+PASS valid declarative triangle parsed
+PASS invalid geometry omitted with warning
+PASS unknown geometry fields discard only optional drawing
+PASS missing field rejected
+PASS unknown response field rejected
+PASS malformed JSON rejected
+PASS duplicate JSON field rejected
+PASS trailing JSON rejected
+PASS unsupported schema version rejected
+PASS unsupported subject rejected
+PASS multiple sequential steps
+PASS gapped step numbering normalized in array order
+PASS unreadable photo always has warning without inventing missing label
+PASS script and TeX injection rejected
+PASS unsupported LaTeX retains readable answer with warning
+PASS saved structured result roundtrip
+PASS legacy nonmath result unchanged
+PASS all structured objects closed and all keys required
+PASS math request strict format, photos, specialized prompt
+PASS general subject keeps original text contract
+PASS one navigation input selects exactly one item
+PASS step navigation bounds and reversible tabs
+PASS static assets only
+PASS actual usage and cached tokens parsed
+PASS unknown usage does not invent metrics
+PASS missing cache tokens produces no fabricated price
+PASS math result cannot skip manual upload confirmation
+PASS math result can return to photos or retake
+99 mathematics/geometry checks passed (local fixtures, not live API or hardware)
+PASS microphone permission blocks every recording route
+PASS on-device recognition preferred
+PASS available system recognizer selected
+PASS recognition service unavailable selects WAV fallback
+PASS explicit audio mode selects direct transcription
+PASS tap-to-speak cannot send question
+PASS listening cannot send question
+PASS audio processing cannot send question
+PASS empty transcript rejected
+PASS multilingual transcripts preserved without translation
+PASS explicit transcript confirmation required once
+PASS recording cancellation erases draft and disallows send
+PASS recognition interrupted to retry state
+PASS oversized and control-character transcripts rejected
+PASS 25-second PCM16 WAV header exact
+PASS WAV size/sample limits enforced
+PASS temporary recording cleanup leaves photos intact
+PASS transcription endpoint/model use current documented API
+PASS actual Russian transcription JSON parsed
+PASS actual Kazakh transcription JSON parsed
+PASS empty speech and invalid transcription fail clearly
+PASS transcription authentication separate from rate limit
+PASS transcription quota failure retained
+PASS transcription usage separate from response usage
+PASS unavailable transcription model never silently changes models
+PASS audio upload limits reported as audio errors
+PASS original photographs recognized problem formulas and steps saved
+PASS local context binds correct exercise
+PASS selected second exercise never receives first question context
+PASS step two refers to exact original solution
+PASS manual request contains confirmed transcript and schema
+PASS photos attached only on explicit reattachment path
+PASS out-of-range selected question rejected
+PASS valid structured follow-up renders math document
+PASS wrong exercise follow-up rejected
+PASS correction explicitly retained as new answer kind
+PASS hint can remain concise plain text
+PASS diagram correction validates altitude and right angle
+PASS invalid revised diagram rejected not silently accepted
+PASS unannounced diagram replacement rejected
+PASS visual uncertainty requires reason
+PASS raw LaTeX in plain follow-up field rejected
+PASS malformed and unknown output fields rejected
+PASS adding follow-up preserves original solution/photos
+PASS revised diagram becomes separate history version
+PASS history persists through process-restart codec
+PASS different photo/session binding rejected
+PASS history ancestry never crosses exercises
+PASS original branch excludes later unrelated follow-ups
+PASS follow-up branch includes selected current answer
+PASS expired remote response ID is not a dependency
+PASS history truncation keeps current diagram version explicitly
+PASS history turn limit prevents unlimited follow-ups
+PASS unknown conversation schema rejected
+PASS conversation unknown fields and duplicate JSON rejected
+PASS voice state machine blocks unconfirmed AI call
+PASS follow-up timeout allows review retry without recapture
+PASS voice screens can cancel back to original math result
+PASS touchpad new actions advance one item through gate
+59 voice/context checks passed (local fixtures; no microphone, speech service, live AI or physical device)
+PASS Listening nested under Subjects English only
+PASS English photo flow remains non-mathematical
+PASS Listening camera returns to its session
+PASS new session unique ID and zero audio
+PASS 20-second chunks and 60-minute bounded recording
+PASS segment append ordered and sequential
+PASS out-of-sequence append rejected
+PASS duplicate segment IDs rejected
+PASS out-of-order segment array rejected
+PASS unsafe audio paths rejected
+PASS invalid rate and odd PCM size rejected
+PASS pending audio cannot already contain transcript
+PASS out-of-order completion preserves chronological transcript
+PASS pending gap blocks feedback
+PASS missing initial segment blocks completeness
+PASS same completed segment is idempotent
+PASS different retry cannot overwrite completed transcript
+PASS empty actual API transcription is uncertain, not fabricated
+PASS listening parser preserves blank output without fake speech
+PASS English text punctuation preserved verbatim
+PASS network failures create bounded delayed retry
+PASS five failed attempts stop automatic requests
+PASS manual retry preserves successful segments and transcript
+PASS taking additional photos retains transcript and attempts
+PASS more than six question photos rejected
+PASS session codec survives restart including pending retries
+PASS unknown session version rejected
+PASS unknown session fields rejected
+PASS malformed session JSON rejected
+PASS exact transcript evidence accepted
+PASS invented transcript quotation rejected
+PASS undefined evidence segment rejected
+PASS feedback from another session rejected
+PASS unsupported exercise type rejected
+PASS feedback history persists without altering original transcript
+PASS request contains all transcript and actual attempted answers
+PASS pending transcripts never open image upload path
+PASS missing attempts prevent feedback request
+PASS request includes real follow-up history
+PASS rolling backup writes valid PCM WAV and bounded header
+PASS short final recording tail is retained
+PASS partial audio backup repaired after interrupted header write
+PASS zero-audio partial removed without deleting other files
+PASS invalid nonempty audio retained for recovery, not transcribed
+PASS backup writer does not overwrite existing audio
+PASS file backup can resume with next chronological chunk
+PASS 40-minute synthetic PCM backup uses bounded 20-second files
+PASS all 120 segments retained in long-session request
+PASS 60-minute session limit enforced
+PASS corrupt local backup blocks a complete transcript claim
+PASS invalid finalized WAV header retained but excluded from recovery
+PASS odd interrupted PCM tail repaired at complete sample boundary
+PASS empty structured feedback never passes as actual success
+PASS follow-up targets the feedback the learner is viewing
+PASS restart selects the saved session rather than a newer unrelated recording
+PASS voice recording does not alter primary photo state machine
+56 listening checks passed (synthetic PCM/local fixtures; NOT real microphone, API or hardware)
+PASS geometry recovery: actual fixture answer kept and structured result persists
+PASS geometry recovery: answer and context saved in order
+PASS geometry recovery: context factory failure retains received answer
+PASS geometry recovery: context disk failure retains saved answer and RAM context
+PASS geometry recovery: primary disk failure cannot overwrite context bound to old answer
+PASS geometry recovery: local save retry needs zero API requests
+PASS geometry recovery: formatted view failure falls back to actual response
+PASS geometry recovery: missing WebView class falls back
+PASS geometry recovery: successful view does not invoke fallback
+PASS geometry recovery: safe classified failure at VALIDATING_PHOTOS
+PASS geometry recovery: safe classified failure at PREPARING_REQUEST
+PASS geometry recovery: safe classified failure at SENDING_REQUEST
+PASS geometry recovery: safe classified failure at READING_RESPONSE
+PASS geometry recovery: safe classified failure at PARSING_MATH
+PASS geometry recovery: safe classified failure at SAVING_ANSWER
+PASS geometry recovery: safe classified failure at SAVING_CONTEXT
+PASS geometry recovery: safe classified failure at SHOWING_RESULT
+PASS geometry recovery: typed API failures retained
+PASS geometry recovery: malformed optional scene 0 omits drawing without losing answer
+PASS geometry recovery: malformed optional scene 1 omits drawing without losing answer
+PASS geometry recovery: malformed optional scene 2 omits drawing without losing answer
+PASS geometry recovery: malformed optional scene 3 omits drawing without losing answer
+PASS geometry recovery: valid right triangle survives complete answer pipeline
+PASS geometry recovery: missing formula retains genuine plain text
+PASS geometry recovery: formula-only answer derives readable fallback from supplied formula
+PASS geometry recovery: empty answer is rejected, never fabricated
+PASS geometry recovery: malformed root remains an error
+PASS geometry recovery: untrusted formula is never rendered or shown (answer text kept)
+PASS geometry recovery: non-math answer stays unchanged
+PASS geometry recovery: refusal text never mistaken for structured mathematics
+PASS geometry recovery: zero-based model numbering does not reject a valid solution
+PASS geometry recovery: ordered multi-step IDs normalized without changing mathematics
+PASS geometry recovery: duplicate step IDs show the received answer as plain text with reason and field
+PASS geometry recovery: negative step ID shows plain answer
+PASS geometry recovery: partial readability without model warning gets explicit local warning
+PASS geometry recovery: over-long field keeps the answer visible, bounded, with exact field
+PASS geometry recovery: hard failure diagnostics never contain actual answer
+PASS geometry recovery: unknown extra field no longer hides the answer
+PASS geometry recovery: nothing to show remains an explicit error
+PASS geometry recovery: unsafe content is never shown as plain text
+PASS geometry recovery: incorrect field type is distinguishable from malformed JSON
+PASS geometry recovery: schema advertises all math array budgets
+PASS geometry recovery: schema string budgets match native reader
+PASS geometry recovery: complete Responses HTTP fixture parses and renders math document
+PASS geometry recovery: single-backslash LaTeX decoded by JSON into control characters is restored, answer kept
+PASS geometry recovery: invalid JSON escapes from single-backslash LaTeX (\sqrt, \left, \cdot) are repaired, answer kept
+PASS geometry recovery: ordinary newlines, tabs and words are not mistaken for LaTeX
+PASS geometry recovery: stray control character no longer discards the whole answer
+PASS geometry recovery: stereometry answer that breaks the format still gets its exact drawing and DRAW steps
+PASS geometry recovery: answer wrapped in extra text or a code fence is still read
+PASS geometry recovery: dangerous formula is dropped, the rest of the answer and drawing stay
+51 geometry recovery checks passed (fixtures/fault injection, not real API or hardware)
+PASS construction: exact values parse radicals, fractions, π, degrees and units
+PASS construction: exact labels stay symbolic
+PASS construction: CASE 1 icosahedron: 20 triangular faces, 30 edges, S = 80√3
+PASS construction: CASE 1 icosahedron net: 20 equilateral triangles, connected, no pentagons
+PASS construction: CASE 2 cylinder: h = r, 5r² = 80 → r = h = 4; axial section rectangle and diagonal 4√5
+PASS construction: CASE 2 inconsistent cylinder data rejected
+PASS construction: CASE 3 regular triangular pyramid: R = 2√3, SA = 4, SO ⟂ base
+PASS construction: pyramid from lateral edge matches pyramid from height
+PASS construction: CASE 4 rhombus prism: longer diagonal 6√3, θ = 30° between AC₁ and its projection AC
+PASS construction: CASE 5 rotation about AC: BH = 12, AH = 5, HC = 9, S = 336π, double cone
+PASS construction: obtuse rotation (cone with a cavity) is reported, not drawn as a double cone
+PASS construction: triangle 13-14-15 with altitude from B: BH = 12, AH = 5, perpendicular verified
+PASS construction: obtuse triangle altitude foot outside: extension drawn dashed
+PASS construction: SAS, ASA and equilateral triangles solved
+PASS construction: impossible and ambiguous triangles rejected
+PASS construction: quadrilaterals: diagonals and areas
+PASS construction: circles: chord, tangent, inscribed angle
+PASS construction: all solids build, validate and reveal step by step
+PASS construction: cube space diagonal: hidden interior, right angle at the base, θ = arctan(1/√2)
+PASS construction: visible/hidden edges come from geometry: a cube shows 9 visible and 3 hidden box edges
+PASS construction: convex solids: visible edges never cross on screen (visibility derived from 3D faces)
+PASS construction: drawing steps follow the question language
+PASS construction: unknown template and malformed values rejected
+PASS construction: construction replaces model coordinates; highlights resolved; answer cross-checked
+PASS construction: wrong answer flagged by the local construction
+PASS construction: contradictory givens: no diagram, explicit warning, answer kept
+PASS construction: unavailable construction keeps a valid model diagram with warning
+PASS construction: answers saved before constructions existed still open
+PASS construction: schema requires a nullable construction with the template list
+PASS construction: geometry prompt documents every template
+PASS construction: DRAW tab steps forward/back within bounds and resets per question
+PASS construction: offline demo worksheet cases: every formula supported, every highlight exists, every local check passes
+32 construction checks passed (deterministic geometry; not image recognition, Android Canvas or hardware)
+PASS stereometry: cube missing dimensions yields honest unscaled diagram
+PASS stereometry: rectangular_prism missing dimensions yields honest unscaled diagram
+PASS stereometry: right_triangular_prism missing dimensions yields honest unscaled diagram
+PASS stereometry: rhombus_prism missing dimensions yields honest unscaled diagram
+PASS stereometry: regular_pyramid missing dimensions yields honest unscaled diagram
+PASS stereometry: cylinder missing dimensions yields honest unscaled diagram
+PASS stereometry: cone missing dimensions yields honest unscaled diagram
+PASS stereometry: sphere missing dimensions yields honest unscaled diagram
+PASS stereometry: prism missing dimensions yields honest unscaled diagram
+PASS stereometry: triangular_prism missing dimensions yields honest unscaled diagram
+PASS stereometry: pyramid missing dimensions yields honest unscaled diagram
+PASS stereometry: conical_frustum missing dimensions yields honest unscaled diagram
+PASS stereometry: prism topology is eight vertices and twelve edges with hidden rear edges
+PASS stereometry: pyramid topology is five vertices and eight edges
+PASS stereometry: cylinder shows front solid base and dashed rear base
+PASS stereometry: explicit visible vertex labels preserved, absent upper labels never fabricated
+PASS stereometry: unknown pyramid side count does not guess triangular or quadrilateral base
+PASS stereometry: fractional side count rejected
+PASS stereometry: contradictory data never repaired by a generic schematic
+PASS stereometry: missing dimensions cannot hide a negative supplied length
+PASS stereometry: duplicate schematic parameters rejected
+PASS stereometry: fully dimensioned pyramid retains exact derived lengths
+PASS stereometry: rectangular_prism traverses structured answer and persistence with incomplete dimensions
+PASS stereometry: regular_pyramid traverses structured answer and persistence with incomplete dimensions
+PASS stereometry: cylinder traverses structured answer and persistence with incomplete dimensions
+PASS stereometry: four dedicated local demo figures are valid and visibly marked as demos
+PASS stereometry: received response remains byte-for-byte reproducible after receipt codec
+PASS stereometry: even malformed paid answer survives for later offline investigation
+PASS stereometry: receipt limits and unrelated subjects rejected
+PASS stereometry: local replay can open a result but cannot start an unconfirmed AI request
+PASS stereometry: native geometry order opens DIAGRAM before the solution
+PASS stereometry: one forward swipe selects steps and one tap opens them
+PASS stereometry: one backward swipe reversibly returns to same diagram
+PASS stereometry: next question starts with its own diagram and resets solution step
+PASS stereometry: algebra without geometry still opens a real answer
+PASS stereometry: revised diagram fallback also opens before explanation
+PASS stereometry: declarative conical frustum has visible outline and dashed hidden base
+PASS stereometry: ordinary pyramid does not assert regularity or right angles
+PASS stereometry: known base labels bind actual step highlights to schematic edges
+PASS stereometry: unknown general prism topology is never guessed
+PASS stereometry: schema contains declarative schematic templates
+PASS stereometry: ordinary prism passes entire response parsing and saved diagram restoration
+42 stereometry checks passed (local fixtures, no hardware or live API)
+PASS photo export: only verified bytes become visible
+PASS photo export: failure at begin retains original private JPEG and removes only pending copy
+PASS photo export: failure at write retains original private JPEG and removes only pending copy
+PASS photo export: failure at verify retains original private JPEG and removes only pending copy
+PASS photo export: failure at publish retains original private JPEG and removes only pending copy
+PASS photo export: cleanup failure does not become false success
+PASS photo export: invalid filename identifier is never used
+PASS photo export: ready status explicitly does not claim iPhone receipt
+PASS photo export: previous publication does not claim phone receipt or present existence
+PASS photo export: failure status retains private source
+PASS photo export: unsupported Android status is honest
+11 photo export checks passed (mocked media destination, not phone synchronization)
+app/src/main/java/com/visionnative/glasses/ai/ResponsesProtocol.kt:92:45: warning: name shadowed: output
+            val input=n("input_tokens");val output=n("output_tokens");val total=n("total_tokens");require(total==input+output)
+                                            ^
+app/src/main/java/com/visionnative/glasses/geometry/GeometryDiagramView.kt:22:113: warning: 'scaledDensity: Float' is deprecated. Deprecated in Java
+    private val text=TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color=bright;textSize=20*resources.displayMetrics.scaledDensity;typeface=Typeface.MONOSPACE }
+                                                                                                                ^
+app/src/main/java/com/visionnative/glasses/math/MathFormulaView.kt:34:17: warning: annotations on block-level expressions are being parsed differently depending on presence of a new line after them. Use new line if whole block-level expression must be annotated or wrap annotated expression in parentheses
+                @Suppress("DEPRECATION") allowFileAccessFromFileURLs=false
+                ^
+app/src/main/java/com/visionnative/glasses/math/MathFormulaView.kt:35:17: warning: annotations on block-level expressions are being parsed differently depending on presence of a new line after them. Use new line if whole block-level expression must be annotated or wrap annotated expression in parentheses
+                @Suppress("DEPRECATION") allowUniversalAccessFromFileURLs=false
+                ^
+app/src/main/java/com/visionnative/glasses/ui/MainActivity.kt:88:26: warning: 'setter for systemUiVisibility: Int' is deprecated. Deprecated in Java
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                         ^
+app/src/main/java/com/visionnative/glasses/ui/MainActivity.kt:88:52: warning: 'SYSTEM_UI_FLAG_FULLSCREEN: Int' is deprecated. Deprecated in Java
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                                   ^
+app/src/main/java/com/visionnative/glasses/ui/MainActivity.kt:88:86: warning: 'SYSTEM_UI_FLAG_HIDE_NAVIGATION: Int' is deprecated. Deprecated in Java
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                                                                     ^
+app/src/main/java/com/visionnative/glasses/ui/MainActivity.kt:88:125: warning: 'SYSTEM_UI_FLAG_IMMERSIVE_STICKY: Int' is deprecated. Deprecated in Java
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                                                                                                            ^
+app/src/main/java/com/visionnative/glasses/ui/MainActivity.kt:635:15: warning: 'onRequestPermissionsResult(Int, Array<(out) String!>, IntArray): Unit' is deprecated. Deprecated in Java
+        super.onRequestPermissionsResult(code, permissions, grants)
+              ^
+app/src/androidTest/java/com/visionnative/glasses/ConversationStorageTest.kt:7:21: warning: 'InstrumentationTestCase' is deprecated. Deprecated in Java
+import android.test.InstrumentationTestCase
+                    ^
+app/src/androidTest/java/com/visionnative/glasses/CredentialVaultTest.kt:3:21: warning: 'AndroidTestCase' is deprecated. Deprecated in Java
+import android.test.AndroidTestCase
+                    ^
+app/src/androidTest/java/com/visionnative/glasses/GeometryCanvasTest.kt:5:21: warning: 'InstrumentationTestCase' is deprecated. Deprecated in Java
+import android.test.InstrumentationTestCase
+                    ^
+app/src/androidTest/java/com/visionnative/glasses/ListeningStoreTest.kt:4:21: warning: 'AndroidTestCase' is deprecated. Deprecated in Java
+import android.test.AndroidTestCase
+                    ^
+app/src/androidTest/java/com/visionnative/glasses/MathReceiptStoreTest.kt:3:21: warning: 'AndroidTestCase' is deprecated. Deprecated in Java
+import android.test.AndroidTestCase
+                    ^
+app/src/androidTest/java/com/visionnative/glasses/PhotoStoreTest.kt:4:21: warning: 'AndroidTestCase' is deprecated. Deprecated in Java
+import android.test.AndroidTestCase
+                    ^
+PASS Android Kotlin source compilation against cached SDK/AARs (JVM 17 check only, NOT APK/AGP validation)
+PASS Android instrumentation test source compilation (NOT instrumentation execution)

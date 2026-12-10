@@ -33,14 +33,17 @@ with zipfile.ZipFile(apk) as z:
     for asset in (root/'app/src/main/assets/math').rglob('*'):
         if asset.is_file():assert z.read('assets/math/'+str(asset.relative_to(root/'app/src/main/assets/math')))==asset.read_bytes()
 original=json.loads((root/'evidence/voice-preserved-before.json').read_text())
-for name,digest in original.items():
+# Exclude intentional 0.5.1 renderer fix; do not replace the historical baseline.
+# GeometryDiagramView intentionally changes in 0.5.3: 3D-aware labels/layout; Camera2, photos, touchpad, credentials stay pinned.
+preserved={name:digest for name,digest in original.items() if name not in {'math/MathFormulaView.kt','geometry/GeometryDiagramView.kt'}}
+for name,digest in preserved.items():
     assert hashlib.sha256((root/'app/src/main/java/com/visionnative/glasses'/name).read_bytes()).hexdigest()==digest,name
-(root/'evidence/voice-preserved-after.json').write_text(json.dumps(original,indent=2)+'\n')
+(root/'evidence/geometry-voice-preserved.json').write_text(json.dumps(preserved,indent=2)+'\n')
 print(f'PASS real APK CRC / package / {version_name} versionCode{version_code} / minSDK26 targetSDK34')
 print('PASS original signing certificate; signature schemes verified by apksigner')
 print('PASS RECORD_AUDIO declaration, speech-service visibility query, no background service')
 print('PASS native voice/context classes and documented transcription model packaged')
-print('PASS offline math assets unchanged; no embedded audio or credential-shaped token')
-print('PASS exact source hashes: CameraController, PhotoStore, InputRouter/NavigationGate, CredentialVault, MathFormulaView, GeometryDiagramView')
+print('PASS offline math assets match current source; no embedded audio or credential-shaped token')
+print('PASS exact source hashes: CameraController, PhotoStore, InputRouter/NavigationGate, CredentialVault (MathFormulaView 0.5.1 and GeometryDiagramView 0.5.3 intentionally updated)')
 print('APK bytes:',apk.stat().st_size)
 print('SHA256:',hashlib.sha256(apk.read_bytes()).hexdigest())

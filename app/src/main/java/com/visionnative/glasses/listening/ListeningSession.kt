@@ -24,12 +24,19 @@ object ListeningRules {
         require(s.photos.size<=6&&s.photos.map{it.id}.distinct().size==s.photos.size)
         s.photos.forEach{p->require(p.file.matches(Regex("[a-f0-9-]+\\.jpg"))&&p.thumbnail.matches(Regex("[a-f0-9-]+\\.thumb\\.jpg"))&&p.width>0&&p.height>0&&p.bytes>0)}
         require(s.attemptedAnswers.length<=6000&&s.history.size<=MAX_TURNS&&s.history.map{it.id}.distinct().size==s.history.size)
-        s.history.forEach{t->require(UUID.fromString(t.id).toString()==t.id&&t.prompt.length<=2000&&t.attempts.length<=6000&&t.response.length<=60000&&t.photoIds.size<=6&&t.model.length in 1..128);ListeningFeedback.parse(t.response,s.id,s.segments)}
+        s.history.forEach{t->require(UUID.fromString(t.id).toString()==t.id&&t.prompt.length<=com.visionnative.glasses.voice.WaveFormat.MAX_TRANSCRIPT&&t.attempts.length<=6000&&t.response.length<=60000&&t.photoIds.size<=6&&t.model.length in 1..128);ListeningFeedback.parse(t.response,s.id,s.segments)}
         return s
     }
     fun chooseActive(sessions:List<ListeningSession>,savedId:String?)=sessions.firstOrNull{it.id==savedId} ?: sessions.maxByOrNull{it.createdAt}
     fun fileName(index:Int)="chunk-%06d.wav".format(java.util.Locale.US,index)
     fun append(s:ListeningSession,a:AudioSegment):ListeningSession {require(a.index==(s.segments.lastOrNull()?.index?.plus(1) ?: 0));return validate(s.copy(segments=s.segments+a))}
+    /** Newest recognized words for the live HUD: completed parts only, joined as running text, cut at a word boundary. */
+    fun liveTail(s:ListeningSession,maxChars:Int=480):String {
+        val all=s.segments.filter{it.status=="DONE"&&it.text.isNotBlank()}.joinToString(" "){it.text.trim()}
+        if(all.length<=maxChars)return all
+        val cut=all.substring(all.length-maxChars);val space=cut.indexOf(' ')
+        return "…"+(if(space in 0..40)cut.substring(space+1) else cut)
+    }
     fun transcript(s:ListeningSession):String=s.segments.filter{it.status=="DONE"}.joinToString("\n"){it.text}
     fun complete(s:ListeningSession)=!s.audioProblem&&s.segments.isNotEmpty()&&s.segments.map{it.index}==s.segments.indices.toList()&&s.segments.all{it.status=="DONE"}
     fun transcriptHash(s:ListeningSession)=java.security.MessageDigest.getInstance("SHA-256").digest(transcript(s).toByteArray()).joinToString(""){"%02x".format(it)}

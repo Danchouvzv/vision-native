@@ -1,71 +1,217 @@
 package com.visionnative.glasses.math
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Typeface
+import android.util.Base64
 import android.view.View
 import android.widget.*
+import com.visionnative.glasses.geometry.DrawStep
+import com.visionnative.glasses.geometry.DrawSteps
 import com.visionnative.glasses.geometry.GeometryDiagramView
+import com.visionnative.glasses.geometry.GeometryScene
 import com.visionnative.glasses.input.InputAction
+import java.io.ByteArrayOutputStream
 
-/** Fixed native tab strip/body/action indicator. Only equation card uses an offline WebView. */
-class MathResultPanel(context:Context,private val document:MathDocument,private val usageText:String,initialQuestion:Int=0,private val extraExplanation:String="",private val questionChanged:(Int)->Unit={},private val diagramFallback:com.visionnative.glasses.geometry.GeometryScene?=null,private val diagramVersion:String="ORIGINAL DIAGRAM",private val actions:(MathAction)->Unit):LinearLayout(context) {
-    private val navigation=MathNavigation(initialQuestion)
-    private val title=label(17f)
-    private val tabs=LinearLayout(context).apply { orientation=HORIZONTAL }
+/** Ordered content of the chat-style result: diagram → how to draw → solution → answer → problem. */
+object MathFeed {
+    data class Labels(val draw: String, val solution: String, val answer: String, val problem: String, val note: String, val given: String, val find: String, val end: String)
+    fun labels(language: String) = if (language.lowercase().startsWith("ru") || language.lowercase().startsWith("kk"))
+        Labels("КАК ПОСТРОИТЬ", "РЕШЕНИЕ", "ОТВЕТ", "УСЛОВИЕ", "ПРИМЕЧАНИЕ", "Дано:", "Найти:", "▼ конец — свайп вперёд: меню действий")
+    else Labels("HOW TO DRAW", "SOLUTION", "ANSWER", "PROBLEM", "NOTE", "Given:", "Find:", "▼ end — swipe forward: actions")
+
+    fun blocks(q: MathQuestion, index: Int, total: Int, diagramPng: String?, drawSteps: List<DrawStep>, note: String, usage: String): List<Map<String, String>> {
+        val l = labels(q.language); val out = mutableListOf<Map<String, String>>()
+        fun add(vararg pairs: Pair<String, String>) { out += mapOf(*pairs) }
+        add("t" to "title", "text" to listOf("Q${q.number}", if (total > 1) "${index + 1}/$total" else "", q.topic).filter { it.isNotBlank() }.joinToString(" · "))
+        if (diagramPng != null) add("t" to "img", "src" to diagramPng)
+        if (note.isNotBlank()) { add("t" to "h", "text" to l.note); add("t" to "p", "text" to note.trim()) }
+        if (drawSteps.isNotEmpty()) { add("t" to "h", "text" to l.draw); drawSteps.forEachIndexed { i, s -> add("t" to "li", "n" to "${i + 1}", "text" to sup(s.text), "plain" to s.text) } }
+        // Given / Find come before the solution, one quantity per line, as in a written solution.
+        if (q.givens.isNotEmpty() || q.find.isNotBlank()) {
+            add("t" to "h", "text" to l.given.trimEnd(':').uppercase())
+            q.givens.forEach { add("t" to "given", "text" to sup(it), "plain" to it) }
+            if (q.find.isNotBlank()) add("t" to "given", "text" to sup("${l.find} ${q.find}"), "plain" to "${l.find} ${q.find}")
+        }
+        if (q.steps.isNotEmpty()) {
+            add("t" to "h", "text" to l.solution)
+            q.steps.forEach { s ->
+                add("t" to "li", "n" to "${s.id}", "text" to sup(s.explanation), "plain" to s.explanation)
+                if (s.latex.isNotBlank()) add("t" to "eq", "latex" to s.latex.takeIf(TexSafety::supported)?.let(::keepNumbers).orEmpty(), "fallback" to TexSafety.readable(s.latex))
+            }
+        }
+        add("t" to "h", "text" to l.answer)
+        add("t" to "answer", "latex" to q.finalLatex.takeIf(TexSafety::supported)?.let(::keepNumbers).orEmpty(), "fallback" to q.finalText, "text" to sup(q.finalText))
+        (q.checks + q.warnings).filter { it.isNotBlank() }.forEach { add("t" to "small", "text" to it) }
+        add("t" to "h", "text" to l.problem)
+        add("t" to "p", "text" to sup(q.statement), "plain" to q.statement)
+        if (usage.isNotBlank()) add("t" to "small", "text" to usage)
+        return out
+    }
+
+    private val superscripts = mapOf('⁰' to '0', '¹' to '1', '²' to '2', '³' to '3', '⁴' to '4', '⁵' to '5', '⁶' to '6', '⁷' to '7', '⁸' to '8', '⁹' to '9', '⁻' to '-', '⁺' to '+')
+    private val superscriptRun = Regex("((?:[0-9]+(?:[.,][0-9]+)? ?[·×] ?)?[0-9]+(?:[.,][0-9]+)?)?([⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+)")
+    /**
+     * Unicode powers such as 10⁻⁴ or m² become inline KaTeX ($10^{-4}$): the glasses' font has no superscript minus,
+     * which turned 5.0·10⁻⁴ into "5.0·10 ⁴". Text that already contains $ is left unchanged.
+     */
+    fun sup(text: String): String = if ('$' in text || superscriptRun.find(text) == null) text else
+        superscriptRun.replace(text) { m -> "$" + m.groupValues[1].replace(" ", "").replace(",", "{,}").replace("·", "\\cdot ").replace("×", "\\times ") + "^{" + m.groupValues[2].map { superscripts[it] }.joinToString("") + "}$" }
+
+    private val scientific = Regex("""-?\d+(?:(?:\.|\{,\})\d+)?\s*\\(?:cdot|times)\s*10\^\{-?\d+\}(?:\\,\s*\\text\{[^{}]{1,24}\})?""")
+    /**
+     * Groups 7.9\cdot10^{3}\,\text{m/s} in braces: KaTeX never breaks inside a group, so a long line wraps at
+     * "=" or "≈" instead of between the mantissa and the power of ten.
+     */
+    fun keepNumbers(latex: String): String = scientific.replace(latex) { "{" + it.value + "}" }
+
+    /** Native fallback text when the WebView is unavailable. */
+    fun plain(blocks: List<Map<String, String>>) = blocks.filter { it["t"] != "img" }.joinToString("\n") { b ->
+        when (b["t"]) { "h" -> "\n== ${b["text"]} =="; "li" -> "${b["n"]}. ${b["plain"] ?: b["text"]}"; "eq" -> "    ${b["fallback"]}"; "answer" -> b["fallback"].orEmpty(); "given" -> "  ${b["plain"] ?: b["text"]}"; else -> b["plain"] ?: b["text"].orEmpty() }
+    }.trim()
+}
+
+/**
+ * Chat-style result: one vertical feed (diagram, drawing steps, solution, answer). Swipe forward/back scrolls a
+ * page; past the end the action menu takes over; back from its first item returns to the feed. Tap while reading
+ * opens the menu at once. DRAW STEP-BY-STEP keeps the progressive construction as a sub-mode.
+ */
+class MathResultPanel(context:Context,private val document:MathDocument,private val usageText:String,initialQuestion:Int=0,private val extraExplanation:String="",private val questionChanged:(Int)->Unit={},private val diagramFallback:GeometryScene?=null,private val diagramVersion:String="ORIGINAL DIAGRAM",private val actions:(MathAction)->Unit):LinearLayout(context) {
+    private enum class Mode { READING, MENU, DRAWING }
+    private var mode=Mode.READING
+    private var question=initialQuestion.coerceIn(0,document.questions.lastIndex)
+    private var atEnd=false
+    private var menuIndex=0
+    private var drawIndex=0
+    private val header=label(14f)
     private val body=FrameLayout(context)
-    private val selected=label(17f)
     private val formula=MathFormulaView(context)
-    private val diagram=GeometryDiagramView(context)
-    private val prose=TextView(context).apply { setTextColor(Color.GREEN);textSize=19f;setPadding(8,4,8,4) }
-    private val proseScroll=ScrollView(context).apply { addView(prose) }
-    private val diagramColumn=LinearLayout(context).apply { orientation=VERTICAL }
-    private val caption=label(13f)
+    private val nativeText=TextView(context).apply { setTextColor(Color.GREEN);textSize=19f;setPadding(8,4,8,4) }
+    private val nativeDiagram=GeometryDiagramView(context)
+    private val nativeFeed=ScrollView(context).apply { addView(LinearLayout(context).apply { orientation=VERTICAL
+        addView(nativeDiagram,LayoutParams(-1,(context.resources.displayMetrics.widthPixels*0.8).toInt()));addView(nativeText,LayoutParams(-1,-2)) }) }
+    private var useNative=false
+    private val drawColumn=LinearLayout(context).apply { orientation=VERTICAL }
+    private val drawCaption=label(15f)
+    private val drawView=GeometryDiagramView(context)
+    private val menu=LinearLayout(context).apply { orientation=VERTICAL;setBackgroundColor(Color.rgb(0,20,6)) }
+    private val hint=label(13f).apply { gravity=android.view.Gravity.CENTER;setTextColor(Color.rgb(0,170,70)) }
     init {
         orientation=VERTICAL;setBackgroundColor(Color.BLACK)
-        addView(title,LayoutParams(-1,-2));addView(tabs,LayoutParams(-1,-2))
-        listOf("ANSWER","STEPS","DIAGRAM","PROBLEM").forEach { tabs.addView(label(13f).apply { text=it;gravity=android.view.Gravity.CENTER;setPadding(2,6,2,6) },LayoutParams(0,-2,1f)) }
-        addView(body,LayoutParams(-1,0,1f))
-        val tutor=LinearLayout(context).apply{orientation=HORIZONTAL}
-        listOf("ASK BY VOICE","HISTORY").forEach{value->tutor.addView(label(13f).apply{text=value;gravity=android.view.Gravity.CENTER;setPadding(4,5,4,5)},LayoutParams(0,-2,1f))}
-        tutor.tag="tutor-actions";addView(tutor,LayoutParams(-1,-2));addView(selected,LayoutParams(-1,-2))
-        diagramColumn.addView(caption,LayoutParams(-1,-2));diagramColumn.addView(diagram,LayoutParams(-1,0,1f))
-        show()
+        addView(header,LayoutParams(-1,-2));addView(body,LayoutParams(-1,0,1f));addView(menu,LayoutParams(-1,-2));addView(hint,LayoutParams(-1,-2))
+        drawColumn.addView(drawCaption,LayoutParams(-1,-2));drawColumn.addView(drawView,LayoutParams(-1,0,1f))
+        formula.onFeedUnavailable={ if(!useNative){useNative=true;show()} }
+        try{show()}catch(e:Exception){runCatching{formula.dispose()};throw e}
     }
-    private fun label(size:Float)=TextView(context).apply { setTextColor(Color.rgb(0,255,102));textSize=size;typeface=Typeface.MONOSPACE;setPadding(4,3,4,3) }
-    fun input(action:InputAction){
-        when(action){InputAction.NEXT->navigation.move(1);InputAction.PREVIOUS->navigation.move(-1);InputAction.ACTIVATE->{
-            val command=navigation.activate(document)
-            when(command){
-                MathAction.PAN_LEFT->formula.pan(-1)
-                MathAction.PAN_RIGHT->formula.pan(1)
-                MathAction.SCROLL_UP->{formula.scroll(-1);proseScroll.smoothScrollBy(0,-100)}
-                MathAction.SCROLL_DOWN->{formula.scroll(1);proseScroll.smoothScrollBy(0,100)}
-                MathAction.TEXT,MathAction.PHOTOS,MathAction.RETAKE,MathAction.ASK_VOICE,MathAction.HISTORY,MathAction.ORIGINAL,MathAction.PREVIOUS_ANSWER,MathAction.NEXT_ANSWER->actions(command)
-                else->show()
+    private fun label(size:Float)=TextView(context).apply { setTextColor(Color.rgb(0,255,102));textSize=size;typeface=Typeface.MONOSPACE;setPadding(6,3,6,3) }
+    private val current get()=document.questions[question]
+    private val shownScene get()=current.scene ?: diagramFallback
+    private val ru get()=current.language.lowercase().let{it.startsWith("ru")||it.startsWith("kk")}
+    private fun drawSteps(q:MathQuestion,shown:GeometryScene?)=
+        if(shown!=null&&shown===q.scene&&q.drawSteps.isNotEmpty())q.drawSteps else shown?.let{DrawSteps.auto(it,q.language)}.orEmpty()
+
+    private fun menuActions():List<MathAction> = buildList {
+        add(MathAction.ASK_VOICE)
+        if(shownScene!=null&&drawSteps(current,shownScene).isNotEmpty())add(MathAction.DRAW)
+        if(question<document.questions.lastIndex)add(MathAction.QUESTION_NEXT)
+        if(question>0)add(MathAction.QUESTION_PREV)
+        addAll(listOf(MathAction.HISTORY,MathAction.ORIGINAL,MathAction.PREVIOUS_ANSWER,MathAction.NEXT_ANSWER,MathAction.TEXT,MathAction.PHOTOS,MathAction.RETAKE,MathAction.SAVE_RESULT))
+    }
+    private fun title(a:MathAction)=if(!ru)when(a){MathAction.DRAW->"DRAW STEP BY STEP";else->a.title} else when(a){
+        MathAction.ASK_VOICE->"СПРОСИТЬ ГОЛОСОМ";MathAction.DRAW->"ЧЕРТИТЬ ПО ШАГАМ";MathAction.QUESTION_NEXT->"СЛЕДУЮЩАЯ ЗАДАЧА";MathAction.QUESTION_PREV->"ПРЕДЫДУЩАЯ ЗАДАЧА"
+        MathAction.HISTORY->"ИСТОРИЯ ВОПРОСОВ";MathAction.ORIGINAL->"ИСХОДНЫЙ ОТВЕТ";MathAction.PREVIOUS_ANSWER->"ПРЕДЫДУЩИЙ ОТВЕТ";MathAction.NEXT_ANSWER->"СЛЕДУЮЩИЙ ОТВЕТ"
+        MathAction.TEXT->"ПРОСТОЙ ТЕКСТ";MathAction.PHOTOS->"К ФОТО";MathAction.RETAKE->"ПЕРЕСНЯТЬ ФОТО";MathAction.SAVE_RESULT->"СОХРАНИТЬ ОТВЕТ";else->a.title}
+
+    private fun diagramPng(scene:GeometryScene):String?=runCatching{
+        val w=(context.resources.displayMetrics.widthPixels-16).coerceAtLeast(200);val h=(w*0.72).toInt()
+        val view=GeometryDiagramView(context);view.setScene(scene)
+        view.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY));view.layout(0,0,w,h)
+        val bmp=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);view.draw(Canvas(bmp))
+        val bytes=ByteArrayOutputStream().also{bmp.compress(Bitmap.CompressFormat.PNG,100,it)}.toByteArray();bmp.recycle()
+        "data:image/png;base64,"+Base64.encodeToString(bytes,Base64.NO_WRAP)
+    }.getOrNull()
+
+    private fun show(){
+        questionChanged(question)
+        val q=current;val scene=shownScene
+        header.text=(if(diagramVersion.startsWith("REVISED"))"REVISED · " else "")+"Q${q.number}"+(if(document.questions.size>1)"  ${question+1}/${document.questions.size}" else "")
+        body.removeAllViews()
+        when(mode){
+            Mode.DRAWING->{
+                body.addView(drawColumn,FrameLayout.LayoutParams(-1,-1))
+                val steps=drawSteps(q,scene);drawIndex=drawIndex.coerceIn(0,(steps.size-1).coerceAtLeast(0))
+                if(scene==null||steps.isEmpty()){drawCaption.text=if(ru)"Нет чертежа для построения." else "No diagram to construct.";drawView.setScene(null)}
+                else{drawCaption.text="${drawIndex+1}/${steps.size}  ${steps[drawIndex].text}";drawView.setScene(DrawSteps.reveal(scene,steps,drawIndex),emptyList(),scene)}
             }
-        };else->Unit}
+            else->{
+                val steps=drawSteps(q,scene)
+                if(useNative){
+                    val blocks=MathFeed.blocks(q,question,document.questions.size,null,steps,extraExplanation,usageText)
+                    body.addView(nativeFeed,FrameLayout.LayoutParams(-1,-1))
+                    nativeDiagram.visibility=if(scene==null)GONE else VISIBLE;nativeDiagram.setScene(scene)
+                    nativeText.text=MathFeed.plain(blocks)
+                }else{
+                    body.addView(formula,FrameLayout.LayoutParams(-1,-1))
+                    formula.renderFeed(MathFeed.blocks(q,question,document.questions.size,scene?.let(::diagramPng),steps,extraExplanation,usageText))
+                }
+            }
+        }
         focus()
     }
-    private fun show(){
-        questionChanged(navigation.question)
-        val q=document.questions[navigation.question];val step=q.steps.getOrNull(navigation.step)
-        title.text="Q${q.number}  ${navigation.question+1}/${document.questions.size} | ${navigation.tab.title}"
-        body.removeAllViews()
-        when(navigation.tab){
-            MathAction.ANSWER->{body.addView(formula,FrameLayout.LayoutParams(-1,-1));formula.render((extraExplanation+"\n"+q.warnings.joinToString("\n")).trim(),q.finalLatex,q.finalText,q.essentialLatex)}
-            MathAction.STEPS->{body.addView(formula,FrameLayout.LayoutParams(-1,-1));formula.render(if(step==null)"No justified step available." else "${step.id}/${q.steps.size}. ${step.explanation}",step?.latex.orEmpty(),step?.let { TexSafety.readable(it.latex) } ?: q.finalText)}
-            MathAction.DIAGRAM->{val shown=q.scene ?: diagramFallback;body.addView(diagramColumn,FrameLayout.LayoutParams(-1,-1));caption.text=diagramVersion+"\n"+(if(shown?.approximate==true)"APPROXIMATE SCHEMATIC" else "SCHEMATIC — NOT A MEASUREMENT")+"\n"+(shown?.description ?: q.warnings.joinToString(" ").ifBlank { "Insufficient information for a diagram." });diagram.setScene(shown,step?.highlights.orEmpty())}
-            MathAction.PROBLEM->{body.addView(proseScroll,FrameLayout.LayoutParams(-1,-1));prose.text="${q.statement}\n\nGIVEN:\n${q.givens.joinToString("\n")}\n\nFIND: ${q.find}\n${q.warnings.joinToString("\n")}\n\n$usageText";proseScroll.scrollTo(0,0)}
-            else->Unit
-        };focus()
-    }
     private fun focus(){
-        val action=MathAction.values()[navigation.selected]
-        selected.text="▶ ${action.title} — TAP"
-        val tutor=findViewWithTag<LinearLayout>("tutor-actions")
-        listOf(MathAction.ASK_VOICE,MathAction.HISTORY).forEachIndexed{i,a->tutor?.getChildAt(i)?.setBackgroundColor(if(action==a)Color.rgb(0,65,15)else Color.BLACK)}
-        for(i in 0..3){val tab=tabs.getChildAt(i) as TextView;tab.setBackgroundColor(if(i==navigation.tab.ordinal)Color.rgb(0,55,10)else Color.BLACK);tab.setTextColor(if(i==navigation.selected)Color.WHITE else Color.GREEN)}
+        menu.removeAllViews()
+        when(mode){
+            Mode.READING->hint.text=if(ru)"свайп ▼▲ листать · тап — меню" else "swipe ▼▲ scroll · tap — menu"
+            Mode.DRAWING->hint.text=if(ru)"свайп — шаг · тап — назад к решению" else "swipe — step · tap — back to solution"
+            Mode.MENU->{
+                val list=menuActions();menuIndex=menuIndex.coerceIn(0,list.lastIndex)
+                (maxOf(0,menuIndex-1)..minOf(list.lastIndex,menuIndex+1)).forEach{i->
+                    menu.addView(label(17f).apply{text=(if(i==menuIndex)"▶ " else "   ")+title(list[i]);if(i==menuIndex){setBackgroundColor(Color.rgb(0,90,25));setTextColor(Color.WHITE)}},LayoutParams(-1,-2))
+                }
+                hint.text=(if(ru)"${menuIndex+1}/${list.size} · тап — выбрать · назад с 1-го — к решению" else "${menuIndex+1}/${list.size} · tap — select · back from first — to solution")
+            }
+        }
+    }
+    private fun scroll(direction:Int){
+        if(useNative){
+            val page=(nativeFeed.height*0.85).toInt().coerceAtLeast(80);nativeFeed.scrollBy(0,direction*page)
+            val child=nativeFeed.getChildAt(0);atEnd=child==null||nativeFeed.scrollY+nativeFeed.height>=child.height-2
+        } else formula.scrollFeed(direction){_,end->atEnd=end}
+    }
+    fun input(action:InputAction){
+        when(mode){
+            Mode.READING->when(action){
+                InputAction.NEXT->if(atEnd){mode=Mode.MENU;menuIndex=0;focus()}else scroll(1)
+                InputAction.PREVIOUS->{atEnd=false;scroll(-1)}
+                InputAction.ACTIVATE->{mode=Mode.MENU;menuIndex=0;focus()}
+                else->Unit
+            }
+            Mode.MENU->{
+                val list=menuActions()
+                when(action){
+                    InputAction.NEXT->{menuIndex=(menuIndex+1).coerceAtMost(list.lastIndex);focus()}
+                    InputAction.PREVIOUS->if(menuIndex==0){mode=Mode.READING;focus()}else{menuIndex--;focus()}
+                    InputAction.ACTIVATE->activate(list[menuIndex])
+                    else->Unit
+                }
+            }
+            Mode.DRAWING->when(action){
+                InputAction.NEXT->{drawIndex++;show()}
+                InputAction.PREVIOUS->{drawIndex=(drawIndex-1).coerceAtLeast(0);show()}
+                InputAction.ACTIVATE->{mode=Mode.READING;atEnd=false;show()}
+                else->Unit
+            }
+        }
+    }
+    private fun activate(a:MathAction){
+        when(a){
+            MathAction.DRAW->{mode=Mode.DRAWING;drawIndex=0;show()}
+            MathAction.QUESTION_NEXT->{question++;mode=Mode.READING;atEnd=false;show()}
+            MathAction.QUESTION_PREV->{question--;mode=Mode.READING;atEnd=false;show()}
+            else->actions(a)
+        }
     }
     fun dispose(){formula.dispose()}
 }

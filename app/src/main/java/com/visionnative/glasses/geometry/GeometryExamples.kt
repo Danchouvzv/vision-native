@@ -17,12 +17,14 @@ object GeometryExamples {
         fun cross(b: V)=V(y*b.z-z*b.y,z*b.x-x*b.z,x*b.y-y*b.x)
         fun normalized(): V { val n=sqrt(dot(this));return this*(1/n) }
     }
-    private fun solid(vertices: List<V>,faces: List<List<Int>>,name: String): GeometryScene {
+    private fun solid(vertices: List<V>,faces: List<List<Int>>,name: String,labels: List<String>?=null): GeometryScene {
         val view=V(4.0,-6.0,5.0).normalized();val u=V(0.0,0.0,1.0).cross(view).normalized();val v=view.cross(u)
         val center=vertices.fold(V(0.0,0.0,0.0)) { a,b->a+b }*(1.0/vertices.size)
         val projected=vertices.map { it.dot(u) to -it.dot(v) };val minX=projected.minOf { it.first };val maxX=projected.maxOf { it.first };val minY=projected.minOf { it.second };val maxY=projected.maxOf { it.second }
         val scale=76.0/max(maxX-minX,maxY-minY)
-        val points=projected.mapIndexed { i,p->GeometryObject.Point("P$i",12+(p.first-minX)*scale,12+(p.second-minY)*scale,('A'.code+i).toChar().toString()) }
+        // Centre the narrower dimension too, so the schematic sits in the middle of the canvas.
+        val offsetX=12+(76-(maxX-minX)*scale)/2;val offsetY=12+(76-(maxY-minY)*scale)/2
+        val points=projected.mapIndexed { i,p->GeometryObject.Point("P$i",offsetX+(p.first-minX)*scale,offsetY+(p.second-minY)*scale,labels?.getOrNull(i) ?: ('A'.code+i).toChar().toString()) }
         val edges=linkedMapOf<Pair<Int,Int>,Boolean>()
         faces.forEach { face ->
             val a=vertices[face[0]];val b=vertices[face[1]];val c=vertices[face[2]]
@@ -36,7 +38,8 @@ object GeometryExamples {
     }
     fun prism(triangular: Boolean=false,cube: Boolean=false): GeometryScene {
         if(triangular) {
-            val base=listOf(V(-30.0,-18.0,-25.0),V(30.0,-18.0,-25.0),V(0.0,30.0,-25.0));val all=base+base.map { V(it.x,it.y,25.0) }
+            // Base turned 30° so no two vertices project onto one vertical line (at 0° B and C nearly coincide on screen).
+            val turn=PI/6;val base=listOf(-30.0 to -18.0,30.0 to -18.0,0.0 to 30.0).map { (x,y)->V(x*cos(turn)-y*sin(turn),x*sin(turn)+y*cos(turn),-25.0) };val all=base+base.map { V(it.x,it.y,25.0) }
             return solid(all,listOf(listOf(0,1,2),listOf(3,4,5),listOf(0,1,4,3),listOf(1,2,5,4),listOf(2,0,3,5)),"Triangular prism")
         }
         val y=if(cube)25.0 else 18.0
@@ -46,7 +49,9 @@ object GeometryExamples {
     fun pyramid(sides: Int=4): GeometryScene {
         require(sides in 3..8)
         val base=(0 until sides).map { val a=2*PI*it/sides;V(32*cos(a),32*sin(a),0.0) }
-        return solid(base+V(0.0,0.0,50.0),listOf((0 until sides).toList())+(0 until sides).map { listOf(it,(it+1)%sides,sides) },"Pyramid")
+        // Conventional naming: base A, B, C, … and apex S.
+        val labels=(0 until sides).map { ('A'.code+it).toChar().toString() }+"S"
+        return solid(base+V(0.0,0.0,50.0),listOf((0 until sides).toList())+(0 until sides).map { listOf(it,(it+1)%sides,sides) },"Pyramid",labels)
     }
     fun cylinder(topRadius: Double=28.0): GeometryScene {
         val objects=mutableListOf<GeometryObject>(GeometryObject.Point("O",50.0,23.0,"O"),GeometryObject.Point("O1",50.0,77.0,"O₁"),
@@ -55,13 +60,20 @@ object GeometryExamples {
             GeometryObject.Edge("left","segment","LT","LB"),GeometryObject.Edge("right","segment","RT","RB"),GeometryObject.Edge("axis","dashed_line","O","O1"))
         return GeometryValidation.validate(GeometryScene(100.0,100.0,"oblique",true,if(topRadius==28.0)"Cylinder — schematic" else "Frustum — schematic",objects))
     }
-    fun cone()=GeometryValidation.validate(GeometryScene(100.0,100.0,"oblique",true,"Cone — schematic",listOf(
-        GeometryObject.Point("S",50.0,15.0,"S"),GeometryObject.Point("O",50.0,78.0,"O"),GeometryObject.Point("A",20.0,78.0),GeometryObject.Point("B",80.0,78.0),
-        GeometryObject.Edge("SA","segment","S","A"),GeometryObject.Edge("SB","segment","S","B"),GeometryObject.Edge("SO","hidden_edge","S","O"),
-        GeometryObject.Arc("front","O",30.0,9.0,0.0,180.0,false),GeometryObject.Arc("back","O",30.0,9.0,180.0,180.0,true))))
+    fun cone(): GeometryScene {
+        val apexY=15.0;val centerY=78.0;val rx=30.0;val ry=9.0;val h=centerY-apexY
+        // Generators touch the base ellipse at the tangent points from the apex, not at its horizontal extremes.
+        val tangentY=centerY-ry*ry/h;val tangentX=rx*sqrt(1-(ry/h)*(ry/h))
+        // Visible base: the near side of the ellipse between the two tangent points.
+        val t=asin(ry/h)*180/PI
+        return GeometryValidation.validate(GeometryScene(100.0,100.0,"oblique",true,"Cone — schematic",listOf(
+            GeometryObject.Point("S",50.0,apexY,"S"),GeometryObject.Point("O",50.0,centerY,"O"),GeometryObject.Point("A",50-tangentX,tangentY),GeometryObject.Point("B",50+tangentX,tangentY),
+            GeometryObject.Edge("SA","segment","S","A"),GeometryObject.Edge("SB","segment","S","B"),GeometryObject.Edge("SO","hidden_edge","S","O"),
+            GeometryObject.Arc("front","O",rx,ry,-t,180.0+2*t,false),GeometryObject.Arc("back","O",rx,ry,180.0+t,180.0-2*t,true))))
+    }
     fun sphere()=GeometryValidation.validate(GeometryScene(100.0,100.0,"oblique",true,"Sphere — schematic",listOf(
         GeometryObject.Point("O",50.0,50.0,"O"),GeometryObject.Circle("sphere","O",32.0),GeometryObject.Arc("front","O",32.0,9.0,0.0,180.0,false),GeometryObject.Arc("back","O",32.0,9.0,180.0,180.0,true))))
-    fun circle()=GeometryValidation.validate(GeometryScene(100.0,100.0,"2d",true,"Circle and chord",listOf(GeometryObject.Point("O",50.0,50.0,"O"),GeometryObject.Point("A",20.0,50.0,"A"),GeometryObject.Point("B",80.0,50.0,"B"),GeometryObject.Circle("circle","O",30.0),GeometryObject.Edge("AB","segment","A","B")),listOf(GeometryConstraint("point_on_circle","A","circle",null,"given"))))
+    fun circle()=GeometryValidation.validate(GeometryScene(100.0,100.0,"2d",true,"Circle with diameter AB",listOf(GeometryObject.Point("O",50.0,50.0,"O"),GeometryObject.Point("A",20.0,50.0,"A"),GeometryObject.Point("B",80.0,50.0,"B"),GeometryObject.Circle("circle","O",30.0),GeometryObject.Edge("AB","segment","A","B")),listOf(GeometryConstraint("point_on_circle","A","circle",null,"given"),GeometryConstraint("point_on_circle","B","circle",null,"given"))))
     fun icosahedron(): GeometryScene {
         val p=(1+sqrt(5.0))/2
         val vertices=mutableListOf<V>()

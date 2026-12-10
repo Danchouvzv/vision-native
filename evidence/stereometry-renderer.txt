@@ -1,0 +1,23 @@
+PASS real offline KaTeX typesetting fixture 1
+PASS real offline KaTeX typesetting fixture 2
+PASS real offline KaTeX typesetting fixture 3
+PASS real offline KaTeX typesetting fixture 4
+PASS real offline KaTeX typesetting fixture 5
+PASS real offline KaTeX typesetting fixture 6
+PASS real offline KaTeX typesetting fixture 7
+PASS real offline KaTeX typesetting fixture 8
+PASS real offline KaTeX typesetting fixture 9
+PASS real offline KaTeX typesetting fixture 10
+PASS real offline KaTeX typesetting fixture 11
+PASS real offline KaTeX typesetting fixture 12
+PASS invalid LaTeX produces renderer error
+PASS CSS references only bundled fonts
+PASS all page dependencies local and CSP prevents requests
+PASS card renders inline/block math without executing explanation HTML
+PASS dangerous macro uses text fallback
+PASS invalid formula preserves readable fallback
+PASS cached formulas produce identical formatted output
+PASS empty LaTeX retains actual text answer
+PASS plain answer cannot execute HTML
+PASS secondary formula survives plain-text final answer
+22 offline rendering checks passed (Node KaTeX + DOM contract, not Android WebView)
