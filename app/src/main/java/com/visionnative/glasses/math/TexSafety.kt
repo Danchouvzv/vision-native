@@ -12,6 +12,8 @@ object TexSafety {
         "big Big bigg Bigg bigl bigr Bigl Bigr biggl biggr Biggl Biggr boxed cancel rightarrow leftarrow longrightarrow Longrightarrow Leftarrow mid vert Vert dots prime leqslant geqslant setminus colon cfrac " +
         // Calculus / school notation; KaTeX renders the Russian-style functions natively.
         "lg tg ctg cotg arctg arcctg ch sh th cth cosec arg deg dim " +
+        // Monotonicity arrows used in derivative sign analysis.
+        "nearrow searrow swarrow nwarrow uparrow downarrow updownarrow Uparrow Downarrow nobreak " +
         "quad qquad thinspace enspace displaystyle textstyle scriptstyle scriptscriptstyle begin end hline ldots cdots vdots ddots underbrace overbrace overset underset cases tag substack bmod mod pmod").split(' ').toSet()
     private val environments=setOf("aligned","alignedat","gathered","cases","matrix","pmatrix","bmatrix","vmatrix","Vmatrix","array","smallmatrix")
     private val forbidden=Regex("\\\\(?:html[A-Za-z]*|href|url|includegraphics|def|gdef|edef|xdef|newcommand|renewcommand|let|csname|input|write|require|class|style|color|textcolor)\\b")

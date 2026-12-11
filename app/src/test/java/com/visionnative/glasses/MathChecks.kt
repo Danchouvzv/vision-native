@@ -120,6 +120,16 @@ object MathChecks {
                 check(q.givens.isNotEmpty()&&q.finalText.isNotBlank())}
             check(d.questions[2].finalText.startsWith("C)"))
         }
+        test("algebra: sample and typical calculus notation render as formulas, not degraded text"){
+            val d=MathDemo.algebra;check(d.questions.size==11)
+            d.questions.forEach{q->(q.steps.map{it.latex}+q.finalLatex+q.essentialLatex).filter{it.isNotBlank()}.forEach{f->check(TexSafety.supported(f)){"sample unsupported: $f"}}}
+            val typical=listOf("y'=\\left(x^2\\right)'","f'(x)=\\dfrac{2x}{x^2+1}","\\left.\\left(x^3+x\\right)\\right|_{0}^{2}=10","\\int\\limits_0^1 x\\,\\mathrm{d}x=\\frac12",
+                "\\operatorname{tg}x","(\\ln x)'=\\frac{1}{x}","\\int\\frac{dx}{x}=\\ln|x|+C","\\int e^{3x}\\,dx=\\frac{1}{3}e^{3x}+C","y'=\\frac{1}{2\\sqrt{x}}",
+                "f'(x)>0\\ \\text{при}\\ x\\in(-\\infty;0)","x\\in(0;2):\\ f\\searrow","x\\in(2;+\\infty):\\ f\\nearrow","\\lim_{x\\to\\infty}\\left(1+\\frac{1}{x}\\right)^x=e",
+                "\\int_{-1}^{1}|x|\\,dx=1","S=\\int_{a}^{b}\\bigl(f(x)-g(x)\\bigr)\\,dx","y=\\log_2 x","(\\arcsin x)'=\\frac{1}{\\sqrt{1-x^2}}","\\int\\cos^2x\\,dx","y''=6x",
+                "f(x)\\uparrow","f\\downarrow","\\left[\\begin{array}{l}x=0\\\\x=2\\end{array}\\right.","\\begin{cases}x>0\\\\x<2\\end{cases}","\\Delta y\\approx f'(x_0)\\Delta x")
+            val bad=typical.filterNot(TexSafety::supported);check(bad.isEmpty()){"unsupported: $bad"}
+        }
         println("$count mathematics/geometry checks passed (local fixtures, not live API or hardware)")
     }
 }
