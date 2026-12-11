@@ -30,8 +30,9 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
     var csDemo = false; private set
     private var solidDemo=false
     private var physicsDemo=false
-    val demoTitle get()=if(physicsDemo)"PHYSICS SAMPLE — NOT AI" else "LOCAL MATH DEMO — NOT AI"
-    private val localDemo get()=if(physicsDemo)MathDemo.physics else if(solidDemo)MathDemo.stereometry else MathDemo.document
+    private var algebraDemo=false
+    val demoTitle get()=if(algebraDemo)"ALGEBRA SAMPLE — NOT AI" else if(physicsDemo)"PHYSICS SAMPLE — NOT AI" else "LOCAL MATH DEMO — NOT AI"
+    private val localDemo get()=if(algebraDemo)MathDemo.algebra else if(physicsDemo)MathDemo.physics else if(solidDemo)MathDemo.stereometry else MathDemo.document
     var lastUsage: ApiUsage? = null; private set
     private val receipts=MathReceiptStore(application.noBackupFilesDir)
     private var receivedMath:MathReceipt?=null
@@ -71,10 +72,11 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
     fun selectQuestion(index:Int){if(activeTurnId==null&&!mathDemo){selectedQuestion=index;rememberView()}}
     private fun invalidateConversation(){receivedMath=null;runCatching{receipts.clear()};pendingAnswer=null;analysisNotice="";conversation=null;activeTurnId=null;selectedQuestion=0;followCache.clear();runCatching{conversations.delete()}}
 
-    fun showPhysicsDemo(){csDemo=false;physicsDemo=true;solidDemo=false;mathDemo=true;move(Screen.MATH_RESULT,"PHYSICS SAMPLE — NOT AI")}
-    fun showStereometryDemo(){physicsDemo=false;solidDemo=true;mathDemo=true;move(Screen.MATH_RESULT,"OFFLINE STEREOMETRY CHECK — NOT AI")}
+    fun showAlgebraDemo(){csDemo=false;algebraDemo=true;physicsDemo=false;solidDemo=false;mathDemo=true;move(Screen.MATH_RESULT,"ALGEBRA SAMPLE — NOT AI")}
+    fun showPhysicsDemo(){csDemo=false;algebraDemo=false;physicsDemo=true;solidDemo=false;mathDemo=true;move(Screen.MATH_RESULT,"PHYSICS SAMPLE — NOT AI")}
+    fun showStereometryDemo(){algebraDemo=false;physicsDemo=false;solidDemo=true;mathDemo=true;move(Screen.MATH_RESULT,"OFFLINE STEREOMETRY CHECK — NOT AI")}
     fun showCsDemo(){csDemo=true;mathDemo=false;move(Screen.RESULT,"COMPUTER SCIENCE SAMPLE — NOT AI")}
-    fun showMathDemo() { csDemo=false;physicsDemo=false;solidDemo=false;mathDemo=true;move(Screen.MATH_RESULT,"LOCAL DEMO — NOT AI OUTPUT") }
+    fun showMathDemo() { csDemo=false;algebraDemo=false;physicsDemo=false;solidDemo=false;mathDemo=true;move(Screen.MATH_RESULT,"LOCAL DEMO — NOT AI OUTPUT") }
     fun setSubject(value:LearningSubject) { aiSettings.subject=value;message("SUBJECT: ${value.title}\nModel: ${aiSettings.currentModel}") }
     fun showSavedResult() { move(if(displayedMath!=null)Screen.MATH_RESULT else Screen.RESULT) }
     private val openAiProbe = OpenAiConnectivityProbe(application)

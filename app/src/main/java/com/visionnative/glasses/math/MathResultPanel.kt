@@ -30,20 +30,24 @@ object MathFeed {
         if (note.isNotBlank()) { add("t" to "h", "text" to l.note); add("t" to "p", "text" to note.trim()) }
         if (drawSteps.isNotEmpty()) { add("t" to "h", "text" to l.draw); drawSteps.forEachIndexed { i, s -> add("t" to "li", "n" to "${i + 1}", "text" to sup(s.text), "plain" to s.text) } }
         // Given / Find come before the solution, one quantity per line, as in a written solution.
-        if (q.givens.isNotEmpty() || q.find.isNotBlank()) {
+        if (q.givens.isNotEmpty()) {
             add("t" to "h", "text" to l.given.trimEnd(':').uppercase())
             q.givens.forEach { add("t" to "given", "text" to sup(it), "plain" to it) }
             if (q.find.isNotBlank()) add("t" to "given", "text" to sup("${l.find} ${q.find}"), "plain" to "${l.find} ${q.find}")
+        } else if (q.find.isNotBlank()) {
+            // Nothing given (e.g. "find the derivative"): a FIND header alone, not an empty GIVEN section.
+            add("t" to "h", "text" to l.find.trimEnd(':').uppercase())
+            add("t" to "given", "text" to sup(q.find), "plain" to q.find)
         }
         if (q.steps.isNotEmpty()) {
             add("t" to "h", "text" to l.solution)
             q.steps.forEach { s ->
                 add("t" to "li", "n" to "${s.id}", "text" to sup(s.explanation), "plain" to s.explanation)
-                if (s.latex.isNotBlank()) add("t" to "eq", "latex" to s.latex.takeIf(TexSafety::supported)?.let(::keepNumbers).orEmpty(), "fallback" to TexSafety.readable(s.latex))
+                if (s.latex.isNotBlank()) add("t" to "eq", "latex" to s.latex.takeIf(TexSafety::supported)?.let(::forScreen).orEmpty(), "fallback" to TexSafety.readable(s.latex))
             }
         }
         add("t" to "h", "text" to l.answer)
-        add("t" to "answer", "latex" to q.finalLatex.takeIf(TexSafety::supported)?.let(::keepNumbers).orEmpty(), "fallback" to q.finalText, "text" to sup(q.finalText))
+        add("t" to "answer", "latex" to q.finalLatex.takeIf(TexSafety::supported)?.let(::forScreen).orEmpty(), "fallback" to q.finalText, "text" to sup(q.finalText))
         (q.checks + q.warnings).filter { it.isNotBlank() }.forEach { add("t" to "small", "text" to it) }
         add("t" to "h", "text" to l.problem)
         add("t" to "p", "text" to sup(q.statement), "plain" to q.statement)
@@ -51,8 +55,8 @@ object MathFeed {
         return out
     }
 
-    private val superscripts = mapOf('⁰' to '0', '¹' to '1', '²' to '2', '³' to '3', '⁴' to '4', '⁵' to '5', '⁶' to '6', '⁷' to '7', '⁸' to '8', '⁹' to '9', '⁻' to '-', '⁺' to '+')
-    private val superscriptRun = Regex("((?:[0-9]+(?:[.,][0-9]+)? ?[·×] ?)?[0-9]+(?:[.,][0-9]+)?)?([⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+)")
+    private val superscripts = mapOf('⁰' to '0', '¹' to '1', '²' to '2', '³' to '3', '⁴' to '4', '⁵' to '5', '⁶' to '6', '⁷' to '7', '⁸' to '8', '⁹' to '9', '⁻' to '-', '⁺' to '+', 'ⁿ' to 'n', 'ⁱ' to 'i', 'ˣ' to 'x', 'ʸ' to 'y', 'ᵏ' to 'k', 'ᵐ' to 'm')
+    private val superscriptRun = Regex("((?:[0-9]+(?:[.,][0-9]+)? ?[·×] ?)?[0-9]+(?:[.,][0-9]+)?|(?<![A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі])[A-Za-z])?([⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿⁱˣʸᵏᵐ]+)")
     /**
      * Unicode powers such as 10⁻⁴ or m² become inline KaTeX ($10^{-4}$): the glasses' font has no superscript minus,
      * which turned 5.0·10⁻⁴ into "5.0·10 ⁴". Text that already contains $ is left unchanged.
@@ -66,6 +70,47 @@ object MathFeed {
      * "=" or "≈" instead of between the mantissa and the power of ten.
      */
     fun keepNumbers(latex: String): String = scientific.replace(latex) { "{" + it.value + "}" }
+
+    /**
+     * Formulas are typeset inline (so long lines can wrap), where KaTeX shrinks fractions and puts limit
+     * subscripts to the side. For reading on glasses: fractions full size (\dfrac) except inside powers or
+     * indices, "x→0" under lim, and scientific numbers kept unbroken.
+     */
+    fun forScreen(latex: String): String {
+        val out = StringBuilder()
+        val scripts = ArrayDeque<Boolean>()
+        var i = 0
+        while (i < latex.length) {
+            val c = latex[i]
+            when {
+                c == '\\' && latex.startsWith("\\frac", i) && !latex.startsWith("\\fract", i) -> {
+                    // Full size only when both parts are short: a long numerator at full size runs off the 480 px screen.
+                    val a = group(latex, i + 5); val b = a?.let { group(latex, it.last + 1) }
+                    val short = a != null && b != null && visible(latex.substring(a)) <= 12 && visible(latex.substring(b)) <= 12
+                    out.append(if (short && scripts.none { it }) "\\dfrac" else "\\frac"); i += 5; continue
+                }
+                c == '\\' && latex.startsWith("\\lim_", i) -> { out.append("\\lim\\limits_"); i += 5; continue }
+                c == '\\' && i + 1 < latex.length -> { out.append(c).append(latex[i + 1]); i += 2; continue }
+                c == '{' -> scripts.addLast(i > 0 && (latex[i - 1] == '^' || latex[i - 1] == '_'))
+                c == '}' -> scripts.removeLastOrNull()
+            }
+            out.append(c); i++
+        }
+        // "+ C" of an antiderivative stays together instead of leaving C alone on the next line.
+        return keepNumbers(out.toString()).replace(Regex("([+\\-])\\s*C\\b")) { "\\nobreak " + it.groupValues[1] + "\\nobreak C" }
+    }
+    /** Index range of the argument starting at [from]: a {…} group, a \command or one character. */
+    private fun group(t: String, from: Int): IntRange? {
+        var i = from
+        while (i < t.length && t[i] == ' ') i++
+        if (i >= t.length) return null
+        if (t[i] == '{') { var depth = 0; for (j in i until t.length) { if (t[j] == '{') depth++ else if (t[j] == '}') { depth--; if (depth == 0) return i..j } }; return null }
+        if (t[i] == '\\') { var j = i + 1; while (j < t.length && t[j].isLetter()) j++; return i until maxOf(j, i + 2) }
+        return i..i
+    }
+    /** Rough count of characters a formula shows: commands count as one symbol, braces and script marks as none. */
+    private fun visible(t: String) = t.replace(Regex("\\\\(sin|cos|tg|ctg|ln|lg|log|exp|arcsin|arccos|arctg)")) { it.value.drop(1) }
+        .replace(Regex("\\\\[A-Za-z]+|\\\\."), "x").replace(Regex("[{}^_ ]"), "").length
 
     /** Native fallback text when the WebView is unavailable. */
     fun plain(blocks: List<Map<String, String>>) = blocks.filter { it["t"] != "img" }.joinToString("\n") { b ->
