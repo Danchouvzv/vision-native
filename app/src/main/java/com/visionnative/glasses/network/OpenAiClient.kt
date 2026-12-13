@@ -178,7 +178,7 @@ class OpenAiClient(private val context: Context, private val vault: CredentialVa
     companion object {
         const val ENDPOINT = "https://api.openai.com/v1/responses"
         /** HTTP wait for a mathematics/geometry analysis; the ViewModel bound adds 30 s for upload and parsing. */
-        const val MATH_WAIT_SECONDS = 420L
+        const val MATH_WAIT_SECONDS = 600L
         const val FOLLOW_UP_WAIT_SECONDS = 300L
         const val CONNECT_SECONDS = 30L
         const val CONNECT_ATTEMPTS = 3

@@ -191,7 +191,7 @@ class MainActivity : ComponentActivity() {
             articleParts += head
             q.blocks.forEach { b ->
                 val kindName = when (b.kind) { com.visionnative.glasses.ai.CsContract.Kind.TEXT -> ""; com.visionnative.glasses.ai.CsContract.Kind.DFD -> "DFD"; com.visionnative.glasses.ai.CsContract.Kind.ERD -> "ERD"; else -> b.kind.name }
-                val title = listOf(kindName, b.title).filter { it.isNotBlank() }.joinToString(" · ")
+                val title = listOf(kindName, if (b.kind == com.visionnative.glasses.ai.CsContract.Kind.FORM) "" else b.title).filter { it.isNotBlank() }.joinToString(" · ")
                 if (title.isNotBlank()) content.addView(text(title, 14f * scale).apply { typeface = bold }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
                 content.addView(CsBlockView(this, b, scale, green), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3); leftMargin = dp(2); rightMargin = dp(2) })
             }
@@ -418,7 +418,7 @@ class MainActivity : ComponentActivity() {
                 footer.text = "SWIPE: SCROLL | TAP: ACTIONS | BACK: PHOTOS"
             }
             Screen.SUBJECTS -> {
-                LearningSubject.values().filter{it!=LearningSubject.ENGLISH_WRITING}.forEach { subject -> button(subject.title) { vm.setSubject(subject);if(subject==LearningSubject.ENGLISH)vm.move(Screen.ENGLISH_MENU)else if(subject==LearningSubject.PHYSICS)vm.move(Screen.HOME,"PHYSICS\nDeformation · Young modulus · gravitation · orbits · momentum\n1. CAPTURE the task (1–6 photos, close and sharp).\n2. ANALYZE ALL — Given in SI, formula, substitution with units, answer.\nMultiple choice: the letter comes first.")else if(subject==LearningSubject.COMPUTER_SCIENCE)vm.move(Screen.HOME,"COMPUTER SCIENCE / ICT\nSQL · DFD · ERD · flowcharts · normalisation tables · validation\n1. CAPTURE the task (1–6 photos, close and sharp).\n2. ANALYZE ALL — diagrams, tables and SQL are drawn on screen.\nTAP while reading: TEXT SIZE S / M / L.")else vm.move(Screen.HOME,"SUBJECT: ${subject.title}") } }
+                LearningSubject.values().filter{it!=LearningSubject.ENGLISH_WRITING}.forEach { subject -> button(subject.title) { vm.setSubject(subject);if(subject==LearningSubject.ENGLISH)vm.move(Screen.ENGLISH_MENU)else if(subject==LearningSubject.PHYSICS)vm.move(Screen.HOME,"PHYSICS\nDeformation · Young modulus · gravitation · orbits · momentum\n1. CAPTURE the task (1–6 photos, close and sharp).\n2. ANALYZE ALL — Given in SI, formula, substitution with units, answer.\nMultiple choice: the letter comes first.")else if(subject==LearningSubject.COMPUTER_SCIENCE)vm.move(Screen.HOME,"COMPUTER SCIENCE / ICT\nERD · data dictionary · 3NF · SQL · DFD · flowcharts · forms\n1. CAPTURE the task (1–6 photos, close and sharp).\n2. ANALYZE ALL — diagrams, tables and SQL are drawn on screen.\nTAP while reading: TEXT SIZE S / M / L.")else vm.move(Screen.HOME,"SUBJECT: ${subject.title}") } }
                 button("BACK") { vm.back() }
             }
             Screen.MATH_RESULT -> {

@@ -71,6 +71,7 @@ class CsBlockView(context: Context, private val block: Block, private val scale:
                 Kind.FLOWCHART -> flowchart(list, w)
                 Kind.DFD -> dfd(list, w)
                 Kind.ERD -> erd(list, w)
+                Kind.FORM -> form(list, w)
                 Kind.TEXT -> { val l = lay(block.text, paint(16f), w - dp(8f).toInt(), spacing = 1.15f); list.text(l, dp(4f), 0f); l.height }
             }.toInt() + dp(4f).toInt()
         } catch (e: Exception) {
@@ -207,9 +208,12 @@ class CsBlockView(context: Context, private val block: Block, private val scale:
         var y = dp(2f)
         val notes = mutableMapOf<Int, MutableList<String>>()
         lanes.filter { it.index >= maxRails }.forEach { notes.getOrPut(it.from) { mutableListOf() } += "${it.label.ifBlank { "" }} → ${it.to + 1}".trim() }
+        // A decision whose branch leaves sideways keeps room beside its point for the "Yes"/"No" label.
+        val sideLabel = lanes.filter { it.index < maxRails && it.label.isNotBlank() }.groupBy { it.from }.mapValues { (_, l) -> l.maxOf { small.measureText(it.label) } }
         nodes.forEachIndexed { i, n ->
             val diamond = n.shape == Shape.DECISION
-            val boxW = if (n.shape == Shape.CONNECTOR) dp(34f) else area * (if (diamond) 0.96f else 0.84f)
+            val room = sideLabel[i]?.let { area - 2 * (it + dp(8f)) } ?: Float.MAX_VALUE
+            val boxW = if (n.shape == Shape.CONNECTOR) dp(34f) else min(area * (if (diamond) 0.96f else 0.84f), max(room, area * 0.6f))
             val textW = (if (diamond) boxW * 0.58f else boxW - dp(20f)).toInt()
             val l = lay(n.label, label, max(textW, dp(20f).toInt()), Layout.Alignment.ALIGN_CENTER)
             val h = if (diamond) max(l.height * 2f + dp(10f), dp(54f)) else if (n.shape == Shape.CONNECTOR) dp(34f) else max(l.height + dp(16f), dp(36f))
@@ -252,7 +256,8 @@ class CsBlockView(context: Context, private val block: Block, private val scale:
             }
             if (lane.label.isNotBlank()) {
                 val tl = lay(lane.label, small, dp(48f).toInt())
-                val x = if (lane.right) min(exitX + dp(3f), railX - tl.width - dp(2f)) else max(exitX - tl.width - dp(3f), railX + dp(2f))
+                val tw = min(small.measureText(lane.label), tl.width.toFloat())
+                val x = if (lane.right) min(exitX + dp(3f), railX - tw - dp(2f)) else max(exitX - tw - dp(3f), railX + dp(2f))
                 o.text(tl, x, exitY - tl.height - dp(1f))
             }
         }
@@ -439,5 +444,106 @@ class CsBlockView(context: Context, private val block: Block, private val scale:
             y += h + dp(10f)
         }
         return y
+    }
+
+    // ---------- form prototype ----------
+    /** An input/output form drawn as a screen: title bar, captions above input boxes, real controls, a button row. */
+    private fun form(o: MutableList<(Canvas) -> Unit>, w: Int): Float {
+        val pad = dp(8f)
+        val inner = w - 2 * pad
+        val caption = paint(12.5f, bold = true)
+        val value = paint(13f)
+        val hint = paint(11.5f)
+        val title = lay(block.title.ifBlank { "FORM" }, paint(14f, bold = true, color = Color.BLACK), (w - 2 * pad).toInt(), Layout.Alignment.ALIGN_CENTER)
+        val barH = title.height + dp(10f)
+        o.add { c -> c.drawRect(0f, 0f, w.toFloat(), barH, fill) }
+        o.text(title, pad, dp(5f))
+        var y = barH + dp(8f)
+        fun box(top: Float, h: Float, x: Float = pad, right: Float = pad + inner) = RectF(x, top, right, top + h)
+        var i = 0
+        val nodes = block.nodes
+        while (i < nodes.size) {
+            val n = nodes[i]
+            when (n.shape) {
+                Shape.BUTTON -> {
+                    // Consecutive buttons share one row, equal widths.
+                    val row = nodes.drop(i).takeWhile { it.shape == Shape.BUTTON }.take(3)
+                    val gap = dp(6f)
+                    val bw = (inner - gap * (row.size - 1)) / row.size
+                    val ls = row.map { lay(it.label, paint(13f, bold = true), (bw - dp(8f)).toInt(), Layout.Alignment.ALIGN_CENTER) }
+                    val h = max(ls.maxOf { it.height } + dp(14f), dp(32f))
+                    val top = y + dp(4f)
+                    row.forEachIndexed { k, _ ->
+                        val r = RectF(pad + k * (bw + gap), top, pad + k * (bw + gap) + bw, top + h)
+                        o.add { c -> c.drawRoundRect(r, dp(6f), dp(6f), stroke) }
+                        o.text(ls[k], r.left + dp(4f), r.centerY() - ls[k].height / 2f)
+                    }
+                    y = top + h + dp(10f); i += row.size; continue
+                }
+                Shape.CHECKBOX -> {
+                    val s = dp(16f)
+                    val l = lay(n.label, value, (inner - s - dp(8f)).toInt())
+                    val top = y; val h = max(s, l.height.toFloat())
+                    val r = RectF(pad, top + (h - s) / 2, pad + s, top + (h - s) / 2 + s)
+                    val checked = n.attributes.any { it.equals("checked", true) || it == "*" || it.equals("yes", true) || it.equals("true", true) }
+                    o.add { c -> c.drawRect(r, stroke); if (checked) { c.drawLine(r.left + s * .2f, r.centerY(), r.left + s * .42f, r.bottom - s * .2f, stroke); c.drawLine(r.left + s * .42f, r.bottom - s * .2f, r.right - s * .15f, r.top + s * .2f, stroke) } }
+                    o.text(l, pad + s + dp(8f), top + (h - l.height) / 2)
+                    y = top + h + dp(10f)
+                }
+                Shape.RADIO -> {
+                    val cl = lay(n.label, caption, inner.toInt()); o.text(cl, pad, y); y += cl.height + dp(4f)
+                    val s = dp(14f)
+                    n.attributes.ifEmpty { listOf("") }.forEach { raw ->
+                        val on = raw.startsWith("*")
+                        val l = lay(raw.removePrefix("*").trim(), value, (inner - s - dp(16f)).toInt())
+                        val top = y; val h = max(s, l.height.toFloat())
+                        val cx = pad + dp(4f) + s / 2; val cy = top + h / 2
+                        o.add { c -> c.drawCircle(cx, cy, s / 2, stroke); if (on) c.drawCircle(cx, cy, s / 4, fill) }
+                        o.text(l, pad + dp(4f) + s + dp(8f), top + (h - l.height) / 2)
+                        y = top + h + dp(5f)
+                    }
+                    y += dp(5f)
+                }
+                Shape.DISPLAY -> {
+                    // Read-only output: caption and value, no input box (dashed underline).
+                    val cl = lay(n.label, caption, inner.toInt()); o.text(cl, pad, y); y += cl.height + dp(2f)
+                    val vl = lay(n.attributes.joinToString("\n").ifBlank { "—" }, paint(14f, bold = true), (inner - dp(8f)).toInt())
+                    o.text(vl, pad + dp(4f), y); y += vl.height + dp(3f)
+                    val line = y
+                    o.add { c -> var x = pad; while (x < pad + inner) { c.drawLine(x, line, min(x + dp(4f), pad + inner), line, thin); x += dp(7f) } }
+                    y += dp(10f)
+                }
+                else -> {
+                    // text_box / text_area / dropdown: caption above a full-width box.
+                    val cl = lay(n.label, caption, inner.toInt()); o.text(cl, pad, y); y += cl.height + dp(3f)
+                    val drop = n.shape == Shape.DROPDOWN
+                    val arrowW = if (drop) dp(24f) else 0f
+                    val shown = if (drop) n.attributes.firstOrNull()?.removePrefix("*")?.trim() ?: "" else n.attributes.joinToString("\n")
+                    val vl = lay(shown, if (drop) value else hint, (inner - arrowW - dp(12f)).toInt())
+                    val minH = if (n.shape == Shape.TEXT_AREA) dp(64f) else dp(30f)
+                    val r = box(y, max(vl.height + dp(12f), minH))
+                    o.add { c -> c.drawRect(r, stroke) }
+                    o.text(vl, r.left + dp(6f), if (n.shape == Shape.TEXT_AREA) r.top + dp(6f) else r.centerY() - vl.height / 2f)
+                    if (drop) {
+                        val ax = r.right - arrowW
+                        o.add { c ->
+                            c.drawLine(ax, r.top, ax, r.bottom, thin)
+                            val t = Path().apply { moveTo(ax + arrowW * .28f, r.centerY() - dp(3f)); lineTo(ax + arrowW * .72f, r.centerY() - dp(3f)); lineTo(ax + arrowW / 2, r.centerY() + dp(4f)); close() }
+                            c.drawPath(t, fill)
+                        }
+                    }
+                    y = r.bottom + dp(4f)
+                    if (drop && n.attributes.size > 1) {
+                        val ol = lay("options: " + n.attributes.joinToString(" · ") { it.removePrefix("*").trim() }, hint, inner.toInt())
+                        o.text(ol, pad, y); y += ol.height + dp(2f)
+                    }
+                    y += dp(8f)
+                }
+            }
+            i++
+        }
+        val bottom = y
+        o.add { c -> c.drawRoundRect(stroke.strokeWidth / 2, stroke.strokeWidth / 2, w - stroke.strokeWidth / 2, bottom, dp(4f), dp(4f), stroke) }
+        return bottom + dp(2f)
     }
 }
