@@ -106,6 +106,16 @@ object CsChecks {
             listOf("form: a prototype", "data dictionary", "2NF", "DDL vs DML", "ALTER TABLE", "Minimum requirement", "composite key").forEach { check(sb.contains(it, ignoreCase = true)) { it } }
             check(CsContract.keywordRanges("ALTER TABLE t MODIFY COLUMN x DATETIME;").size == 5)
         }
+        test("exam paper rules: mark allocations, data types, literal ERD criteria, normalised tables with data, long output budget") {
+            val sb = StringBuilder()
+            ResponsesProtocol.writeImages(ResponsesProtocol.DEFAULT_MODEL, 4, { byteArrayOf(-1, -40, -1, -39) }, LearningSubject.COMPUTER_SCIENCE) { sb.append(it) }
+            listOf("mark allocation [n]", "Real/Float", "telephone numbers", "exactly one relationship per criterion", "ALL data rows", "with a letter", "bespoke").forEach { check(sb.contains(it)) { it } }
+            val root = JsonParser.parseString(sb.toString()).asJsonObject
+            check(root["max_output_tokens"].asInt == ResponsesProtocol.STRUCTURED_OUTPUT_TOKENS && ResponsesProtocol.STRUCTURED_OUTPUT_TOKENS >= 40000)
+            val plain = StringBuilder()
+            ResponsesProtocol.writeImages(ResponsesProtocol.DEFAULT_MODEL, 1, { byteArrayOf(-1, -40, -1, -39) }, LearningSubject.GENERAL) { plain.append(it) }
+            check(JsonParser.parseString(plain.toString()).asJsonObject["max_output_tokens"].asInt == ResponsesProtocol.ANALYSIS_OUTPUT_TOKENS)
+        }
         println("$count computer science checks passed (fixtures; drawing on the display not covered)")
     }
 }

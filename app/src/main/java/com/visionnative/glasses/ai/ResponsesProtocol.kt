@@ -14,6 +14,8 @@ object ResponsesProtocol {
     const val DEFAULT_MODEL = "gpt-6.2-astra"
     val selectableModels = listOf(DEFAULT_MODEL, "gpt-6.2-sol", "gpt-5.4")
     const val ANALYSIS_OUTPUT_TOKENS = 16384
+    /** Structured subjects run high reasoning plus a long JSON answer (a whole test paper): reasoning tokens count against this. */
+    const val STRUCTURED_OUTPUT_TOKENS = 48000
     const val TEST_OUTPUT_TOKENS = 2048
     fun validModel(model: String) = model in selectableModels
     fun resolveModel(saved: String?) = saved?.takeIf(::validModel) ?: DEFAULT_MODEL
@@ -38,7 +40,7 @@ object ResponsesProtocol {
     /** imageAt is called sequentially: only one prepared JPEG needs to be retained at a time. */
     fun writeImages(model: String, count: Int, imageAt: (Int) -> ByteArray, subject: LearningSubject = LearningSubject.GENERAL, append: (String) -> Unit) {
         require(validModel(model) && count in 1..6)
-        append("{\"model\":${quote(model)},\"store\":false,\"stream\":false,\"max_output_tokens\":$ANALYSIS_OUTPUT_TOKENS,")
+        append("{\"model\":${quote(model)},\"store\":false,\"stream\":false,\"max_output_tokens\":${if (subject.structured) STRUCTURED_OUTPUT_TOKENS else ANALYSIS_OUTPUT_TOKENS},")
         val writing = subject == LearningSubject.ENGLISH_WRITING
         val cs = subject == LearningSubject.COMPUTER_SCIENCE
         val textConfig = if(subject.isMath) "{\"verbosity\":\"low\",\"format\":${MathContract.format()}}" else if(cs) "{\"verbosity\":\"low\",\"format\":${CsContract.format()}}" else if(writing) "{\"verbosity\":\"medium\"}" else "{\"verbosity\":\"low\"}"

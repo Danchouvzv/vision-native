@@ -263,7 +263,7 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
                 val answer=withTimeout(limitMs) {
                     if (!ai.connected()) throw ServiceFailure("NO_NETWORK", "NO NETWORK — PHOTOS SAVED")
                     if (!vault.hasKey()) throw ServiceFailure("KEY_MISSING", "API KEY NOT SET — OPEN API KEY SETTINGS")
-                    move(Screen.ANALYZING, "ANALYZING ${photos.size} PHOTO${if (photos.size == 1) "" else "S"}…\nBACK: CANCEL — limit ${if(subject.structured)"7 minutes (diagrams and geometry can take several)" else "180 seconds"}")
+                    move(Screen.ANALYZING, "ANALYZING ${photos.size} PHOTO${if (photos.size == 1) "" else "S"}…\nBACK: CANCEL — limit ${if(subject.structured)"10 minutes (a whole test paper can take several)" else "180 seconds"}")
                     val reply=ai.analyze(photos,store,model,subject,::checkpoint)
                     checkpoint(AnalysisPhase.PARSING_MATH)
                     val prepared=withContext(Dispatchers.IO){

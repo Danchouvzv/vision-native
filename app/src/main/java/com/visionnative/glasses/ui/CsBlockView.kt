@@ -208,9 +208,12 @@ class CsBlockView(context: Context, private val block: Block, private val scale:
         var y = dp(2f)
         val notes = mutableMapOf<Int, MutableList<String>>()
         lanes.filter { it.index >= maxRails }.forEach { notes.getOrPut(it.from) { mutableListOf() } += "${it.label.ifBlank { "" }} → ${it.to + 1}".trim() }
+        // A decision whose branch leaves sideways keeps room beside its point for the "Yes"/"No" label.
+        val sideLabel = lanes.filter { it.index < maxRails && it.label.isNotBlank() }.groupBy { it.from }.mapValues { (_, l) -> l.maxOf { small.measureText(it.label) } }
         nodes.forEachIndexed { i, n ->
             val diamond = n.shape == Shape.DECISION
-            val boxW = if (n.shape == Shape.CONNECTOR) dp(34f) else area * (if (diamond) 0.96f else 0.84f)
+            val room = sideLabel[i]?.let { area - 2 * (it + dp(8f)) } ?: Float.MAX_VALUE
+            val boxW = if (n.shape == Shape.CONNECTOR) dp(34f) else min(area * (if (diamond) 0.96f else 0.84f), max(room, area * 0.6f))
             val textW = (if (diamond) boxW * 0.58f else boxW - dp(20f)).toInt()
             val l = lay(n.label, label, max(textW, dp(20f).toInt()), Layout.Alignment.ALIGN_CENTER)
             val h = if (diamond) max(l.height * 2f + dp(10f), dp(54f)) else if (n.shape == Shape.CONNECTOR) dp(34f) else max(l.height + dp(16f), dp(36f))
@@ -253,7 +256,8 @@ class CsBlockView(context: Context, private val block: Block, private val scale:
             }
             if (lane.label.isNotBlank()) {
                 val tl = lay(lane.label, small, dp(48f).toInt())
-                val x = if (lane.right) min(exitX + dp(3f), railX - tl.width - dp(2f)) else max(exitX - tl.width - dp(3f), railX + dp(2f))
+                val tw = min(small.measureText(lane.label), tl.width.toFloat())
+                val x = if (lane.right) min(exitX + dp(3f), railX - tw - dp(2f)) else max(exitX - tw - dp(3f), railX + dp(2f))
                 o.text(tl, x, exitY - tl.height - dp(1f))
             }
         }
