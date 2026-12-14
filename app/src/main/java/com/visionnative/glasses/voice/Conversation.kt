@@ -30,7 +30,7 @@ object ConversationRules {
         require(c.subject in LearningSubject.values().map{it.name}&&c.submode in setOf("GEOMETRY","DEFAULT"))
         require(c.photos.size in 1..6&&c.photos.map{it.id}.distinct().size==c.photos.size)
         c.photos.forEach{require(it.id.length in 1..80&&it.file.matches(Regex("[A-Za-z0-9_-]+\\.jpg"))&&it.thumbnail.matches(Regex("[A-Za-z0-9_-]+(?:\\.thumb)?\\.jpg"))&&it.width>0&&it.height>0&&it.bytes>0)}
-        require(c.original.isNotBlank()&&c.original.length<=120020&&ResponsesProtocol.validModel(c.model))
+        require(c.original.isNotBlank()&&c.original.length<=200020&&ResponsesProtocol.validModel(c.model))
         val count=questionCount(c);require(c.turns.size<=MAX_TURNS&&c.turns.map{it.id}.distinct().size==c.turns.size)
         val seen=mutableMapOf<String,FollowUpTurn>()
         c.turns.forEach{t->

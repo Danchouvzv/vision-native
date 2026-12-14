@@ -90,8 +90,10 @@ object GeometryRequests {
     fun resolve(template:String,parameters:List<Pair<String,String>>,language:String):Construction {
         if(template in schematicOnly)return SolidSchematics.build(template,parameters,language)
         return try{GeometryConstructions.build(template,parameters,language)}catch(e:ConstructionError){
-            if(!e.reason.startsWith("MISSING:")||template !in SolidSchematics.supported)throw e
-            SolidSchematics.build(template,parameters,language)
+            // A known solid with missing dimensions still gets its topology (never invented measurements).
+            val fallback=mapOf("cone_frustum" to "conical_frustum","regular_prism" to "prism")[template] ?: template
+            if(!e.reason.startsWith("MISSING:")||fallback !in SolidSchematics.supported)throw e
+            SolidSchematics.build(fallback,parameters,language)
         }
     }
 }

@@ -73,15 +73,30 @@ def transfer(connection, payload, pin):
             raise ValueError('Android Keystore could not save the key. Check the glasses screen and collect app logs.')
         raise ValueError('Key not saved. Check the code and open a fresh USB setup window.')
 
+def only_device(adb):
+    """The one connected, authorized device; otherwise stop before any secret is asked for."""
+    result = subprocess.run([adb, 'devices'], capture_output=True, text=True, timeout=15)
+    lines = [l.split('\t') for l in result.stdout.splitlines()[1:] if '\t' in l]
+    ready = [p[0] for p in lines if p[1].strip() == 'device']
+    if len(ready) == 1:
+        return ready[0]
+    if any(p[1].strip() == 'unauthorized' for p in lines):
+        raise SystemExit('Очки не разрешили отладку: подтвердите доступ этого компьютера на очках и запустите снова. Ключ не отправлен.')
+    if not ready:
+        raise SystemExit('Очки не найдены: проверьте USB-кабель и режим отладки (adb devices). Ключ не отправлен.')
+    raise SystemExit('Подключено несколько устройств: укажите --serial НОМЕР из "adb devices". Ключ не отправлен.')
+
 def main():
     parser = argparse.ArgumentParser(description='Privately provision a fresh OpenAI key to Vision Native over authorized USB ADB.')
-    parser.add_argument('--serial', default='1906092626100848')
+    parser.add_argument('--serial', default=None, help='Glasses serial from "adb devices"; optional when only one device is connected.')
     args = parser.parse_args()
     if not sys.stdin.isatty():
         raise SystemExit('Run in your normal Terminal: hidden credential input requires a TTY.')
     adb = find_adb()
     if adb is None:
         raise SystemExit('adb не найден. Установите Android platform-tools или задайте ANDROID_HOME. Ключ не отправлен.')
+    if args.serial is None:
+        args.serial = only_device(adb)
     print('На очках: Settings → API Key Settings → USB: Add / Replace Key.')
     print('Нужен новый ключ. Он не сохраняется на Mac и не выводится в журнал.')
     pin = getpass.getpass('Шестизначный USB-код с очков: ').strip()

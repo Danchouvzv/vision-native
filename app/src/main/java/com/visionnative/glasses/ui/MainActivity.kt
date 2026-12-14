@@ -629,6 +629,7 @@ class MainActivity : ComponentActivity() {
                 button("LOCAL MATH DEMO — OFFLINE") { vm.showMathDemo() }
                 button("COMPUTER SCIENCE SAMPLE — OFFLINE") { vm.showCsDemo() }
                 button("PHYSICS SAMPLE — OFFLINE") { vm.showPhysicsDemo() }
+                button("MATH TEST SAMPLE 11.2A+B — OFFLINE") { vm.showTerm2Demo() }
                 button("ALGEBRA SAMPLE — OFFLINE") { vm.showAlgebraDemo() }
                 button("API KEY SETTINGS") { vm.openKeySettings() }
                 button("AI MODEL") { vm.move(Screen.AI_MODEL_SETTINGS, "CHOOSE IMAGE MODEL\nCurrent: ${vm.aiSettings.currentModel}") }

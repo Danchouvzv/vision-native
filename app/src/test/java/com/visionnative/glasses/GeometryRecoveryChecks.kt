@@ -119,7 +119,7 @@ object GeometryRecoveryChecks {
         }
         test("schema advertises all math array budgets"){
             val root=MathContract.schema().getAsJsonObject("properties");val questions=root.getAsJsonObject("questions")
-            check(questions["minItems"].asInt==1&&questions["maxItems"].asInt==12)
+            check(questions["minItems"].asInt==1&&questions["maxItems"].asInt==24)
             val q=questions.getAsJsonObject("items").getAsJsonObject("properties")
             check(q.getAsJsonObject("steps")["maxItems"].asInt==24&&q.getAsJsonObject("warnings")["maxItems"].asInt==16&&q.getAsJsonObject("givens")["maxItems"].asInt==32)
         }
