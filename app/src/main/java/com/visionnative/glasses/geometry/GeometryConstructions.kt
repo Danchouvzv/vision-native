@@ -76,7 +76,7 @@ object ExactValue {
     }
 }
 
-private data class P3(val x: Double, val y: Double, val z: Double) {
+internal data class P3(val x: Double, val y: Double, val z: Double) {
     operator fun plus(b: P3) = P3(x + b.x, y + b.y, z + b.z)
     operator fun minus(b: P3) = P3(x - b.x, y - b.y, z - b.z)
     operator fun times(s: Double) = P3(x * s, y * s, z * s)
@@ -86,13 +86,13 @@ private data class P3(val x: Double, val y: Double, val z: Double) {
     fun norm() = this * (1 / len())
 }
 
-private fun t(lang: String, en: String, ru: String, kk: String) = when (lang) { "ru" -> ru; "kk" -> kk; else -> en }
+internal fun t(lang: String, en: String, ru: String, kk: String) = when (lang) { "ru" -> ru; "kk" -> kk; else -> en }
 
 /** Display label for an internal id: A1 → A₁, Bp → B′. */
 internal fun pointLabel(name: String): String =
     name.replace(Regex("p$"), "′").map { if (it.isDigit()) "₀₁₂₃₄₅₆₇₈₉"[it - '0'] else it }.joinToString("")
 
-private class Params(raw: List<Pair<String, String>>) {
+internal class Params(raw: List<Pair<String, String>>) {
     val map = raw.associate { (k, v) -> k.trim() to v.trim() }
     fun has(name: String) = map[name]?.isNotBlank() == true
     fun opt(vararg names: String): Double? {
@@ -114,7 +114,7 @@ private class Params(raw: List<Pair<String, String>>) {
 }
 
 /** Collects drawing-space geometry (y down) and the ordered construction steps, then scales into a scene. */
-private class Draft(val projection: String, val lang: String) {
+internal class Draft(val projection: String, val lang: String) {
     val pts = LinkedHashMap<String, Pair<Double, Double>>()
     val labels = HashMap<String, String?>()
     val objects = mutableListOf<GeometryObject>()
@@ -143,6 +143,9 @@ private class Draft(val projection: String, val lang: String) {
     fun angle(v: String, a: String, b: String, label: String?) = add(GeometryObject.Angle("a_${v}_${a}_$b", v, a, b, label, false))
     fun arc(id: String, c: String, rx: Double, ry: Double, start: Double, sweep: Double, dashed: Boolean) = add(GeometryObject.Arc(id, c, rx, ry, start, sweep, dashed))
     fun circle(id: String, c: String, r: Double) = add(GeometryObject.Circle(id, c, r))
+    fun curve(id: String, pts: List<Pair<Double, Double>>, dashed: Boolean = false) = add(GeometryObject.Curve(id, pts.map { it.first }, pts.map { it.second }, dashed))
+    fun label(target: String, text: String, dx: Double = 0.0, dy: Double = 0.0) = add(GeometryObject.Label("l_$target", "label", target, text, dx, dy))
+    fun rename(point: String, text: String?) { labels[point] = text }
     fun derive(value: Double, vararg names: String) { names.forEach { derived[it] = value } }
     fun dist(a: String, b: String): Double { val p = pts.getValue(a); val q = pts.getValue(b); return hypot(p.first - q.first, p.second - q.second) }
 
@@ -152,7 +155,8 @@ private class Draft(val projection: String, val lang: String) {
         pts.values.forEach { (x, y) -> grow(x, y) }
         objects.forEach { o -> when (o) {
             is GeometryObject.Circle -> pts.getValue(o.center).let { (x, y) -> grow(x - o.radius, y - o.radius); grow(x + o.radius, y + o.radius) }
-            is GeometryObject.Arc -> pts.getValue(o.center).let { (x, y) -> grow(x - o.rx, y - o.ry); grow(x + o.rx, y + o.ry) }
+            is GeometryObject.Arc -> pts.getValue(o.center).let { (x, y) -> ArcGeometry.samples(x, y, o).forEach { (ax, ay) -> grow(ax, ay) } }
+            is GeometryObject.Curve -> o.xs.indices.forEach { grow(o.xs[it], o.ys[it]) }
             else -> Unit
         } }
         val span = max(maxX - minX, maxY - minY).takeIf { it > 1e-9 } ?: throw ConstructionError("DEGENERATE")
@@ -163,6 +167,7 @@ private class Draft(val projection: String, val lang: String) {
         val scaled = objects.map { o -> when (o) {
             is GeometryObject.Circle -> o.copy(radius = o.radius * s)
             is GeometryObject.Arc -> o.copy(rx = o.rx * s, ry = o.ry * s)
+            is GeometryObject.Curve -> o.copy(xs = o.xs.map { ox + it * s }, ys = o.ys.map { oy + it * s })
             else -> o
         } }
         val scene = GeometryScene(width, height, projection, approximate, description.take(300), points + scaled, constraints)
@@ -172,7 +177,7 @@ private class Draft(val projection: String, val lang: String) {
 }
 
 /** Orthographic view with world z up; horizontal circles project to axis-aligned ellipses. */
-private class Space(view: P3) {
+internal class Space(view: P3) {
     val view = view.norm()
     val u = P3(0.0, 0.0, 1.0).cross(this.view).norm()
     val v = this.view.cross(u)
@@ -217,7 +222,7 @@ object GeometryConstructions {
     val templates = listOf("triangle", "rectangle", "square", "rhombus", "parallelogram", "trapezoid",
         "circle_chord", "circle_tangent", "circle_inscribed_angle",
         "cube", "rectangular_prism", "right_triangular_prism", "rhombus_prism", "regular_pyramid",
-        "cylinder", "cone", "sphere", "triangle_rotation", "icosahedron", "icosahedron_net")
+        "cylinder", "cone", "sphere", "triangle_rotation", "icosahedron", "icosahedron_net") + SolidsAndNets.templates
 
     fun build(template: String, parameters: List<Pair<String, String>>, language: String = "en"): Construction {
         val p = Params(parameters); val lang = if (language in setOf("ru", "kk")) language else "en"
@@ -235,6 +240,7 @@ object GeometryConstructions {
             "triangle_rotation" -> rotation(p, lang)
             "icosahedron" -> icosahedron(p, lang)
             "icosahedron_net" -> icosahedronNet(p, lang)
+            in SolidsAndNets.templates -> SolidsAndNets.build(template, p, lang)
             else -> throw ConstructionError("UNSUPPORTED_TEMPLATE")
         }
     }
@@ -805,7 +811,7 @@ object DrawSteps {
         val lang = if (language in setOf("ru", "kk")) language else "en"
         val groups = listOf(
             Triple(t(lang, "Mark the points and draw the main figure.", "Отметьте точки и начертите основную фигуру.", "Нүктелерді белгілеп, негізгі фигураны сызыңыз."),
-                { o: GeometryObject -> o is GeometryObject.Point || o is GeometryObject.Polygon || o is GeometryObject.Circle || o is GeometryObject.Axes || (o is GeometryObject.Edge && o.kind in setOf("segment", "line", "ray", "highlighted_edge")) || (o is GeometryObject.Arc && !o.dashed) }, 0),
+                { o: GeometryObject -> o is GeometryObject.Point || o is GeometryObject.Curve || o is GeometryObject.Polygon || o is GeometryObject.Circle || o is GeometryObject.Axes || (o is GeometryObject.Edge && o.kind in setOf("segment", "line", "ray", "highlighted_edge")) || (o is GeometryObject.Arc && !o.dashed) }, 0),
             Triple(t(lang, "Add hidden and auxiliary lines (dashed).", "Добавьте невидимые и вспомогательные линии (пунктиром).", "Көрінбейтін және көмекші сызықтарды үзік сызықпен қосыңыз."),
                 { o: GeometryObject -> (o is GeometryObject.Edge && o.kind in setOf("hidden_edge", "dashed_line")) || (o is GeometryObject.Arc && o.dashed) }, 1),
             Triple(t(lang, "Mark angles, right angles and equal or parallel segments.", "Отметьте углы, прямые углы, равные и параллельные отрезки.", "Бұрыштарды, тік бұрыштарды, тең және параллель кесінділерді белгілеңіз."),

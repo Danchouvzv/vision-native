@@ -112,7 +112,7 @@ object MathChecks {
         test("math result can return to photos or retake"){for(next in listOf(com.visionnative.glasses.model.Screen.PHOTO_GALLERY,com.visionnative.glasses.model.Screen.CAMERA_OPENING)){check(com.visionnative.glasses.model.StateMachine(com.visionnative.glasses.model.Screen.MATH_RESULT).move(next))}}
         test("physics uses the mathematics contract with its own prompt; every sample formula is supported"){
             check(LearningSubject.PHYSICS.isMath&&LearningSubject.PHYSICS.structured&&MathPrompts.forSubject(LearningSubject.PHYSICS)==MathPrompts.physics&&MathPrompts.forSubject(LearningSubject.MATHEMATICS)==MathPrompts.mathematics)
-            check(MathPrompts.physics.startsWith(MathPrompts.mathematics)&&MathPrompts.physics.contains("PHYSICS specialization")&&MathPrompts.physics.contains("Young modulus")&&MathPrompts.physics.contains("C) 2.0 m/s"))
+            check(MathPrompts.physics.startsWith(MathPrompts.core)&&!MathPrompts.physics.contains("POLYHEDRA")&&MathPrompts.physics.contains("PHYSICS specialization")&&MathPrompts.physics.contains("Young modulus")&&MathPrompts.physics.contains("C) 2.0 m/s"))
             val sb=StringBuilder();com.visionnative.glasses.ai.ResponsesProtocol.writeImages(com.visionnative.glasses.ai.ResponsesProtocol.DEFAULT_MODEL,1,{byteArrayOf(-1,-40,-1,-39)},LearningSubject.PHYSICS){sb.append(it)}
             check(sb.contains("vision_native_mathematics_v1")&&sb.contains("PHYSICS specialization"))
             val d=MathDemo.physics;check(d.questions.size==5)

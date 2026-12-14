@@ -64,11 +64,11 @@ object MathContract {
     fun array(e: JsonElement,max: Int): List<JsonElement> { if(!e.isJsonArray)fail("ARRAY_TYPE");if(e.asJsonArray.size()>max)fail("ARRAY_LIMIT");return e.asJsonArray.toList() }
     fun strings(e: JsonElement,max: Int,length: Int=200)=array(e,max).map { str(it,length) }
     fun nullable(e: JsonElement,max: Int=48)=if(e.isJsonNull)null else str(e,max)
-    fun strictJson(text: String): JsonElement = try{strictJsonBounded(text,120000)}catch(e:InvalidMathOutput){
+    fun strictJson(text: String): JsonElement = try{strictJsonBounded(text,200000)}catch(e:InvalidMathOutput){
         // LaTeX with one backslash ("\sqrt", "\left", "\cdot") is not a JSON escape: double it and read once more.
         val repaired=if(e.reason=="MALFORMED_JSON")repairJsonEscapes(text) else text
         if(repaired==text)throw e
-        strictJsonBounded(repaired,120000)
+        strictJsonBounded(repaired,200000)
     }
     /** Inside JSON strings, a backslash before a character that is not a JSON escape becomes a literal backslash. */
     fun repairJsonEscapes(text:String):String{
@@ -114,7 +114,7 @@ object MathContract {
         val root=obj(strictJson(text),rootKeys)
         at("schema_version"){if(integer(root["schema_version"])!=1)fail("SCHEMA_VERSION")}
         at("subject"){if(str(root["subject"])!="mathematics")fail("SUBJECT")}
-        val questions=at("questions"){array(root["questions"],12)}.mapIndexed { index,element -> at("questions[$index]") {
+        val questions=at("questions"){array(root["questions"],24)}.mapIndexed { index,element -> at("questions[$index]") {
             // "construction" is optional when reading: answers saved before it existed must still open.
             val q=obj(element,if(element.isJsonObject&&element.asJsonObject.has("construction"))questionKeys+"construction" else questionKeys)
             fun text(key:String,max:Int=4000)=at(key){str(q[key],max)}
@@ -179,7 +179,7 @@ object MathContract {
      * Null only when nothing answer-like can be read.
      */
     fun lenient(text:String,reason:String):MathDocument? {
-        if(text.length>120000)return null
+        if(text.length>200000)return null
         val root=runCatching{strictJson(text)}.getOrNull()
             ?: runCatching{val a=text.indexOf('{');val b=text.lastIndexOf('}');if(a<0||b<=a)null else JsonParser.parseString(repairJsonEscapes(text.substring(a,b+1)))}.getOrNull()
             ?: return null
@@ -198,7 +198,7 @@ object MathContract {
         }
         fun list(o:JsonObject,key:String,count:Int,max:Int)=o.get(key)?.takeIf{it.isJsonArray}?.asJsonArray?.filter{it.isJsonPrimitive}?.map{clean(it.asString,max)}?.filter{it.isNotBlank()}?.take(count).orEmpty()
         fun tex(o:JsonObject,key:String)=sv(o,key,4000).takeUnless{TexSafety.dangerous(it)}.orEmpty()
-        val questions=elements.take(12).mapIndexedNotNull{index,element->runCatching{
+        val questions=elements.take(24).mapIndexedNotNull{index,element->runCatching{
             val q=element.takeIf{it.isJsonObject}?.asJsonObject ?: return@runCatching null
             val warnings=list(q,"warnings",14,300).toMutableList()
             warnings.add(0,"Recovered from format error ($reason); answer read leniently — check it against the photo.")
@@ -247,7 +247,7 @@ object MathContract {
         fun s(o:JsonObject,key:String,max:Int)=o.get(key)?.takeIf{it.isJsonPrimitive&&it.asJsonPrimitive.isString}?.asString.orEmpty().let(::repairEscapes)
             .filter{it.code>=32||it=='\n'}.trim().let{if(it.length>max)it.take(max)+"…" else it}
         fun list(o:JsonObject,key:String,max:Int)=o.get(key)?.takeIf{it.isJsonArray}?.asJsonArray?.take(max).orEmpty()
-        val parts=questions.take(12).mapNotNull{element->
+        val parts=questions.take(24).mapNotNull{element->
             val q=element.takeIf{it.isJsonObject}?.asJsonObject ?: return@mapNotNull null
             val answer=s(q,"final_answer_text",2000).ifBlank{TexSafety.readable(s(q,"final_answer_latex",4000))}
             val steps=list(q,"steps",24).mapIndexedNotNull{i,step->
@@ -281,7 +281,7 @@ object MathContract {
             "givens" to listSchema(stringSchema(300),32),"find" to stringSchema(500),"steps" to listSchema(step,24),"final_answer_latex" to stringSchema(4000),"final_answer_text" to stringSchema(2000),
             "essential_formula_latex" to stringSchema(4000),"diagram" to nullableSchema(GeometryCodec.schema()),
             "construction" to nullableSchema(objectSchema("template" to enumeration(*(GeometryConstructions.templates+GeometryRequests.schematicOnly).toTypedArray()),"parameters" to listSchema(objectSchema("name" to stringSchema(40),"value" to stringSchema(60)),24))),"warnings" to listSchema(stringSchema(300),16),"readability" to enumeration("readable","partial","unreadable"))
-        return objectSchema("schema_version" to JsonObject().apply { addProperty("type","integer");add("enum",JsonArray().apply { add(1) }) },"subject" to enumeration("mathematics"),"questions" to listSchema(question,12,1))
+        return objectSchema("schema_version" to JsonObject().apply { addProperty("type","integer");add("enum",JsonArray().apply { add(1) }) },"subject" to enumeration("mathematics"),"questions" to listSchema(question,24,1))
     }
     fun format()=JsonObject().apply { addProperty("type","json_schema");addProperty("name","vision_native_mathematics_v1");addProperty("strict",true);add("schema",schema()) }
 }

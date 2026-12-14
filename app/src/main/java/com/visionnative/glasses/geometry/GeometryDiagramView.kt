@@ -59,6 +59,7 @@ class GeometryDiagramView(context: Context) : View(context) {
     /** Fills below strokes, hidden lines below visible ones, markings above lines, vertices on top; step highlights above everything. */
     private fun layer(o: GeometryObject): Int=when(o) {
         is GeometryObject.Polygon,is GeometryObject.Circle,is GeometryObject.Axes -> 0
+        is GeometryObject.Curve -> 2
         is GeometryObject.Edge -> if(o.kind in setOf("hidden_edge","dashed_line"))1 else 2
         is GeometryObject.Arc -> if(o.dashed)1 else 2
         is GeometryObject.Angle,is GeometryObject.Mark -> 3
@@ -138,6 +139,11 @@ class GeometryDiagramView(context: Context) : View(context) {
                 val a=p(o.origin)
                 for(end in listOf(o.xEnd,o.yEnd)) { val b=p(end);line(a,b);val d=hypot(b.x-a.x,b.y-a.y);arrowHead(b,(b.x-a.x)/d,(b.y-a.y)/d) }
             }
+            is GeometryObject.Curve -> {
+                style(o.id,o.dashed,1.2f);val path=Path()
+                o.xs.indices.forEach { i-> val (x,y)=transform.map(o.xs[i],o.ys[i]);if(i==0)path.moveTo(x.toFloat(),y.toFloat()) else path.lineTo(x.toFloat(),y.toFloat()) }
+                canvas.drawPath(path,paint)
+            }
             is GeometryObject.Point -> { paint.style=Paint.Style.FILL;canvas.drawCircle(p(o.id).x,p(o.id).y,(if(o.id in highlights)4.5f else 3f)*dp,paint);paint.style=Paint.Style.STROKE }
             is GeometryObject.Label -> Unit
         } }
@@ -153,7 +159,7 @@ class GeometryDiagramView(context: Context) : View(context) {
         val keepOut=6.0*dp
         points.values.forEach { occupied.add(LabelBox(it.x-keepOut,it.y-keepOut,2*keepOut,2*keepOut)) }
         val directions=LabelDirections(s,points.mapValues { (_,v)-> v.x.toDouble() to v.y.toDouble() })
-        val strokes=DiagramObstacles.segments(s,points.mapValues { (_,v)-> v.x.toDouble() to v.y.toDouble() },transform.scale)
+        val strokes=DiagramObstacles.segments(s,points.mapValues { (_,v)-> v.x.toDouble() to v.y.toDouble() },transform.scale) { x,y-> transform.map(x,y) }
         fun outward(id: String)=directions.outward(id)
         fun bisector(angle: GeometryObject.Angle)=directions.bisector(angle)
         val leader=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=dimmed;style=Paint.Style.STROKE;strokeWidth=1.2f*dp }

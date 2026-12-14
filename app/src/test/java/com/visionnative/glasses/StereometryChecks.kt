@@ -83,7 +83,7 @@ object StereometryChecks {
         }
         test("receipt limits and unrelated subjects rejected"){
             val r=MathReceipt(listOf("photo_a"),LearningSubject.GEOMETRY,"gpt-6.2-sol",AiReply("resp_fixture","answer"))
-            for(bad in listOf(r.copy(subject=LearningSubject.ENGLISH),r.copy(photoIds=emptyList()),r.copy(photoIds=listOf("a","a")),r.copy(reply=r.reply.copy(answer="x".repeat(120001))))){
+            for(bad in listOf(r.copy(subject=LearningSubject.ENGLISH),r.copy(photoIds=emptyList()),r.copy(photoIds=listOf("a","a")),r.copy(reply=r.reply.copy(answer="x".repeat(200001))))){
                 try{MathReceiptCodec.encode(bad);error("accepted invalid receipt")}catch(_:IllegalArgumentException){}
             }
         }

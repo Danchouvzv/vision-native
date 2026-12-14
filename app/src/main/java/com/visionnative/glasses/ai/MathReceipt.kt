@@ -10,7 +10,7 @@ data class MathReceipt(val photoIds:List<String>,val subject:LearningSubject,val
 object MathReceiptCodec {
     fun encode(r:MathReceipt):String{
         require(r.subject.isMath&&r.photoIds.size in 1..6&&r.photoIds.distinct().size==r.photoIds.size&&r.photoIds.all{it.matches(Regex("[A-Za-z0-9_-]{1,80}"))})
-        require(ResponsesProtocol.validModel(r.model)&&r.reply.answer.length in 1..120000&&r.reply.requestId.length in 1..128)
+        require(ResponsesProtocol.validModel(r.model)&&r.reply.answer.length in 1..200000&&r.reply.requestId.length in 1..128)
         return JsonObject().apply{
             addProperty("version",1);add("photoIds",JsonArray().apply{r.photoIds.forEach{add(it)}})
             addProperty("subject",r.subject.name);addProperty("model",r.model);addProperty("responseId",r.reply.requestId)

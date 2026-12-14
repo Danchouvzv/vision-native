@@ -125,7 +125,7 @@ class OpenAiClient(private val context: Context, private val vault: CredentialVa
                     phase(AnalysisPhase.READING_RESPONSE)
                     Diagnostics.event("AI_HTTP_RESULT","http=${response.code} imageCount=$count credentialTest=$test")
                     val text = readBounded(response, 524_288)
-                    val reply = ResponsesProtocol.parse(text, response.code, if(structured)120000 else 60000)
+                    val reply = ResponsesProtocol.parse(text, response.code, if(structured)200000 else 60000)
                     Diagnostics.event("AI_RESPONSE_RECEIVED", "http=${response.code} imageCount=$count credentialTest=$test")
                     reply.copy(answer = reply.answer.replace(secret, "[credential redacted]"))
                 }

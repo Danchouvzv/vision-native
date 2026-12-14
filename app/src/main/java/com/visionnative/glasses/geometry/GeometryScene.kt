@@ -14,6 +14,8 @@ sealed interface GeometryObject { val id: String
     data class Label(override val id: String, val kind: String, val target: String, val text: String, val dx: Double = 0.0, val dy: Double = 0.0) : GeometryObject
     data class Mark(override val id: String, val kind: String, val target: String, val count: Int) : GeometryObject
     data class Axes(override val id: String, val origin: String, val xEnd: String, val yEnd: String) : GeometryObject
+    /** Locally computed polyline in scene coordinates (a function graph); never accepted from the model. */
+    data class Curve(override val id: String, val xs: List<Double>, val ys: List<Double>, val dashed: Boolean = false) : GeometryObject
 }
 data class GeometryConstraint(val kind: String, val first: String, val second: String, val value: Double?, val source: String)
 class InvalidScene : IllegalArgumentException("Invalid or inconsistent diagram")
@@ -89,6 +91,7 @@ object GeometryValidation {
             }
             is GeometryObject.Mark -> { edge(o.target); ok(o.kind in setOf("parallel_mark", "equal_mark") && o.count in 1..3) }
             is GeometryObject.Axes -> { val a = point(o.origin); val x = point(o.xEnd); val y = point(o.yEnd); ok(hypot(x.x - a.x, x.y - a.y) > 1e-6 && hypot(y.x - a.x, y.y - a.y) > 1e-6) }
+            is GeometryObject.Curve -> { ok(o.xs.size == o.ys.size && o.xs.size in 2..600); o.xs.indices.forEach { i -> ok(o.xs[i].isFinite() && o.ys[i].isFinite() && inside(o.xs[i], o.ys[i])) } }
         } }
         scene.objects.filterIsInstance<GeometryObject.Mark>().groupBy { it.kind to it.count }.values.forEach { marks ->
             val base = vector(edge(marks.first().target))
@@ -137,6 +140,7 @@ data class SceneBounds(val left: Double, val top: Double, val right: Double, val
                 is GeometryObject.Point -> add(o.x, o.y)
                 is GeometryObject.Circle -> points[o.center]?.let { add(it.x - o.radius, it.y - o.radius); add(it.x + o.radius, it.y + o.radius) }
                 is GeometryObject.Arc -> points[o.center]?.let { c -> ArcGeometry.samples(c.x, c.y, o).forEach { (x, y) -> add(x, y) } }
+                is GeometryObject.Curve -> o.xs.indices.forEach { add(o.xs[it], o.ys[it]) }
                 else -> Unit
             } }
             if (xs.isEmpty()) return SceneBounds(0.0, 0.0, scene.width, scene.height)
@@ -281,7 +285,7 @@ class LabelDirections(scene: GeometryScene, private val points: Map<String, Pair
 
 /** Drawn strokes as screen-space segments, so labels can be kept off them. */
 object DiagramObstacles {
-    fun segments(scene: GeometryScene, points: Map<String, Pair<Double, Double>>, scale: Double): List<DoubleArray> {
+    fun segments(scene: GeometryScene, points: Map<String, Pair<Double, Double>>, scale: Double, mapper: ((Double, Double) -> Pair<Double, Double>)? = null): List<DoubleArray> {
         val out = mutableListOf<DoubleArray>()
         fun add(a: Pair<Double, Double>, b: Pair<Double, Double>) { out.add(doubleArrayOf(a.first, a.second, b.first, b.second)) }
         fun polyline(list: List<Pair<Double, Double>>) { list.zipWithNext().forEach { (a, b) -> add(a, b) } }
@@ -291,6 +295,7 @@ object DiagramObstacles {
             is GeometryObject.Axes -> { add(points.getValue(o.origin), points.getValue(o.xEnd)); add(points.getValue(o.origin), points.getValue(o.yEnd)) }
             is GeometryObject.Circle -> { val c = points.getValue(o.center); polyline(ArcGeometry.samples(c.first, c.second, GeometryObject.Arc(o.id, o.center, o.radius * scale, o.radius * scale, 0.0, 360.0, false), 36)) }
             is GeometryObject.Arc -> { val c = points.getValue(o.center); polyline(ArcGeometry.samples(c.first, c.second, o.copy(rx = o.rx * scale, ry = o.ry * scale), 36)) }
+            is GeometryObject.Curve -> { val m = mapper; if (m != null) polyline(o.xs.indices.map { m(o.xs[it], o.ys[it]) }) }
             else -> Unit
         } }
         return out
