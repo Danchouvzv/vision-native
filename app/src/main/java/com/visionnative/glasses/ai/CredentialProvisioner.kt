@@ -92,7 +92,10 @@ class CredentialProvisioner(private val vault: CredentialVault) {
         generation++
         expiry?.cancel(); expiry = null
         runCatching { accepted?.close() }; accepted = null
-        runCatching { server?.close() }; server = null
+        // Android does not wake a thread blocked in accept() on close(), which kept the
+        // abstract name bound after an expired window and made every retry fail.
+        server?.let { s -> runCatching { android.system.Os.shutdown(s.fileDescriptor, android.system.OsConstants.SHUT_RDWR) }; runCatching { s.close() } }
+        server = null
         worker?.cancel(); worker = null
     }
     companion object { const val SOCKET_NAME = "com.visionnative.glasses.keyimport" }
