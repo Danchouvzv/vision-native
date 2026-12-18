@@ -15,7 +15,7 @@ object StereometryChecks {
     }
     @JvmStatic fun main(args:Array<String>){
         for(kind in SolidSchematics.supported)test("$kind missing dimensions yields honest unscaled diagram"){
-            val params=if(kind in setOf("regular_pyramid","pyramid","prism"))listOf("sides" to "4")else emptyList()
+            val params=if(kind in setOf("regular_pyramid","pyramid","prism","truncated_pyramid"))listOf("sides" to "4")else emptyList()
             val built=GeometryRequests.resolve(kind,params,"ru")
             check(built.derived.isEmpty()&&built.scene.approximate&&built.notes.any{it.contains("МАСШТАБА")})
             GeometryValidation.validate(built.scene)

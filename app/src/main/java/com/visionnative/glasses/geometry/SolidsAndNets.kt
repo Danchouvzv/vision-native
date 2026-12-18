@@ -8,7 +8,7 @@ import kotlin.math.*
  * cones and truncated cones. Every coordinate and derived value is computed here from the given parameters.
  */
 internal object SolidsAndNets {
-    val templates = listOf("regular_prism", "regular_frustum", "cone_frustum", "prism_net", "pyramid_net", "cylinder_net", "cone_net", "cone_frustum_net", "function_graph")
+    val templates = listOf("regular_prism", "regular_frustum", "cone_frustum", "prism_net", "pyramid_net", "cylinder_net", "cone_net", "cone_frustum_net", "frustum_net", "function_graph")
 
     fun build(template: String, p: Params, lang: String): Construction = when (template) {
         "regular_prism" -> regularPrism(p, lang)
@@ -19,6 +19,7 @@ internal object SolidsAndNets {
         "cylinder_net" -> cylinderNet(p, lang)
         "cone_net" -> coneNet(p, lang)
         "cone_frustum_net" -> coneFrustumNet(p, lang)
+        "frustum_net" -> frustumNet(p, lang)
         "function_graph" -> FunctionGraph.build(p, lang)
         else -> throw ConstructionError("UNSUPPORTED_TEMPLATE")
     }
@@ -83,6 +84,7 @@ internal object SolidsAndNets {
         draft.derive(n.toDouble(), "n"); draft.derive(2.0 * n, "vertices", "вершин"); draft.derive(3.0 * n, "edges", "рёбер"); draft.derive(n + 2.0, "faces", "граней")
         if (n == 4) draft.derive(sqrt(2 * a * a + h * h), "d")
         if (n == 6) { draft.derive(2 * a, "d_big"); draft.derive(sqrt(4 * a * a + h * h), "d") }
+        markMidpoints(p, draft, space)
         return draft.build("regular_prism", "Regular ${n}-gonal prism $baseName$topName — orthographic schematic; lateral edges ⟂ base checked in 3D", true)
     }
 
@@ -136,6 +138,7 @@ internal object SolidsAndNets {
         draft.derive(s1, "S1", "S_lower", "S_base1"); draft.derive(s2, "S2", "S_upper", "S_base2"); draft.derive(sLat, "S_lat", "S_bok")
         draft.derive(sLat + s1 + s2, "S", "S_full", "S_total"); draft.derive(h / 3 * (s1 + s2 + sqrt(s1 * s2)), "V")
         markFind(draft, p)
+        markMidpoints(p, draft, space)
         return draft.build("regular_frustum", "Regular truncated ${n}-gonal pyramid $baseName$topName — orthographic schematic; height ⟂ bases checked in 3D", true)
     }
 
@@ -250,6 +253,93 @@ internal object SolidsAndNets {
         draft.derive(sqrt(m * m + a * a / 4), "l", "lateral_edge")
         if (m > r) draft.derive(sqrt(m * m - r * r), "h", "H")
         return draft.build("pyramid_net", "Net of a regular $n-gonal pyramid: base side ${pretty(a)}, apothem ${pretty(m)}", false)
+    }
+
+    /**
+     * Net of a truncated pyramid: the lower base, a trapezoid on every side (height = apothem) and the upper base on
+     * the first trapezoid. Every vertex copy carries its name, so a named point ("midpoints": "K:AC") can be shown on
+     * the net. Without all dimensions it is drawn as a regular net NOT TO SCALE, with no measurements written.
+     */
+    private fun frustumNet(p: Params, lang: String): Construction {
+        val n = sides(p); val names = p.names(n, "ABCDEF".take(n))
+        val exact = p.has("base_side") || p.has("a")
+        val a = if (exact) p.pos("base_side", "a", "lower_side") else 6.0
+        val b = if (exact) p.pos("top_side", "b", "upper_side") else 3.4
+        if (b >= a) throw ConstructionError("IMPOSSIBLE_FRUSTUM")
+        val di = inradius(n, a) - inradius(n, b); val dr = circumradius(n, a) - circumradius(n, b)
+        val m = if (!exact) 3.0 else p.opt("apothem", "m")?.also { if (it <= 0) throw ConstructionError("NOT_POSITIVE:apothem") }
+            ?: p.opt("height", "h")?.let { h -> if (h <= 0) throw ConstructionError("NOT_POSITIVE:height"); sqrt(h * h + di * di) }
+            ?: p.opt("lateral_edge", "l")?.let { l -> val half = (a - b) / 2; if (l <= half) throw ConstructionError("IMPOSSIBLE_FRUSTUM"); sqrt(l * l - half * half) }
+            ?: throw ConstructionError("MISSING:apothem")
+        val draft = Draft("2d", lang)
+        val big = circumradius(n, a); val phase = PI / 2 - PI / n
+        val v = (0 until n).map { i -> val ang = phase - 2 * PI * i / n; big * cos(ang) to -big * sin(ang) }
+        val segs = mutableListOf<Pair<String, String>>()
+        fun seg(x: String, y: String, kind: String = "segment"): String { segs += x to y; return draft.seg(x, y, kind) }
+        fun pt(id: String, xy: Pair<Double, Double>, label: String) { draft.point(id, xy.first, xy.second, true); draft.rename(id, pointLabel(label)) }
+        val top = names.map { it + "1" }
+        val baseName = names.joinToString(""); val topName = top.joinToString("") { pointLabel(it) }
+        draft.step("Draw the lower base $baseName${if (exact) " (side ${pretty(a)})" else ""}; its sides are fold lines.", "Начертите нижнее основание $baseName${if (exact) " (сторона ${pretty(a)})" else ""}; его стороны — линии сгиба.", "Төменгі $baseName табанын сызыңыз${if (exact) " (қабырғасы ${pretty(a)})" else ""}; қабырғалары — бүктелу сызықтары.") {
+            v.forEachIndexed { i, xy -> pt(names[i], xy, names[i]) }
+            for (i in 0 until n) seg(names[i], names[(i + 1) % n], "dashed_line")
+            if (exact) draft.dim(draft.aliases.getValue("${names[0]}${names[1]}"), pretty(a))
+        }
+        val outer = HashMap<Int, Pair<Pair<Double, Double>, Pair<Double, Double>>>()
+        draft.step("On every side build an isosceles trapezoid (lateral face): parallel side ${if (exact) pretty(b) else "= upper base side"}, height = apothem${if (exact) " m = ${pretty(m)}" else ""}.",
+            "На каждой стороне постройте равнобокую трапецию (боковую грань): параллельная сторона ${if (exact) pretty(b) else "= стороне верхнего основания"}, высота = апофема${if (exact) " m = ${pretty(m)}" else ""}.",
+            "Әр қабырғаға тең бүйірлі трапеция (бүйір жақ) салыңыз: параллель қабырғасы ${if (exact) pretty(b) else "= жоғарғы табан қабырғасы"}, биіктігі = апофема${if (exact) " m = ${pretty(m)}" else ""}.") {
+            for (i in 0 until n) {
+                val j = (i + 1) % n
+                val (x1, y1) = v[i]; val (x2, y2) = v[j]; val mx = (x1 + x2) / 2; val my = (y1 + y2) / 2
+                val len = hypot(mx, my); val nx = mx / len; val ny = my / len; val ux = (x2 - x1) / a; val uy = (y2 - y1) / a
+                val p1 = (mx + nx * m - ux * b / 2) to (my + ny * m - uy * b / 2); val p2 = (mx + nx * m + ux * b / 2) to (my + ny * m + uy * b / 2)
+                outer[i] = p1 to p2
+                val t1 = "F${i}a"; val t2 = "F${i}b"
+                pt(t1, p1, top[i]); pt(t2, p2, top[j])
+                seg(names[i], t1); seg(t1, t2, if (i == 0) "dashed_line" else "segment"); seg(t2, names[j])
+                if (i == 0 && exact) {
+                    draft.point("M0", mx, my, false); draft.point("M1", mx + nx * m, my + ny * m, false)
+                    draft.dim(draft.seg("M0", "M1", "dashed_line"), "m = ${pretty(m)}"); draft.dim(draft.aliases.getValue("F0a_F0b"), pretty(b))
+                }
+            }
+        }
+        draft.step("Attach the upper base $topName to the outer side ${pointLabel(top[0])}${pointLabel(top[1])} of the first trapezoid.", "Приложите верхнее основание $topName к внешней стороне ${pointLabel(top[0])}${pointLabel(top[1])} первой трапеции.", "Жоғарғы $topName табанын бірінші трапецияның ${pointLabel(top[0])}${pointLabel(top[1])} сыртқы қабырғасына жалғаңыз.") {
+            val (p1, p2) = outer.getValue(0)
+            val mx = (p1.first + p2.first) / 2; val my = (p1.second + p2.second) / 2; val len = hypot(mx, my)
+            val ri = inradius(n, b); val cx = mx + mx / len * ri; val cy = my + my / len * ri
+            val r = circumradius(n, b); val a0 = atan2(p1.second - cy, p1.first - cx); val a1 = atan2(p2.second - cy, p2.first - cx)
+            var step = a1 - a0; while (step > PI) step -= 2 * PI; while (step < -PI) step += 2 * PI
+            var prev = "F0b"
+            for (k in 2 until n) {
+                val ang = a0 + step * k; val id = "U$k"
+                pt(id, (cx + r * cos(ang)) to (cy + r * sin(ang)), top[k]); seg(prev, id); prev = id
+            }
+            seg(prev, "F0a")
+        }
+        // Named midpoints on the net: on a segment joining copies of the two named vertices.
+        p.text("midpoints")?.split(',', ';')?.map { it.trim() }?.filter { it.isNotEmpty() }?.take(4)?.forEach { item ->
+            val parts = item.split(':', '=').map { it.trim() }
+            val ends = if (parts.size == 2) Regex("[A-Za-z][0-9]*").findAll(parts[1]).map { it.value }.toList() else emptyList()
+            if (parts.size != 2 || ends.size != 2 || !parts[0].matches(Regex("[A-Za-z][A-Za-z0-9]{0,5}"))) throw ConstructionError("MIDPOINTS")
+            val want = setOf(pointLabel(ends[0]), pointLabel(ends[1]))
+            val s0 = segs.firstOrNull { (x, y) -> setOf(draft.labels[x], draft.labels[y]) == want } ?: throw ConstructionError("MIDPOINTS")
+            val name = parts[0]
+            draft.step("$name is the midpoint of ${pointLabel(ends[0])}${pointLabel(ends[1])}: mark it in the middle of that side of the net.", "$name — середина ${pointLabel(ends[0])}${pointLabel(ends[1])}: отметьте её посередине этой стороны развёртки.", "$name — ${pointLabel(ends[0])}${pointLabel(ends[1])} ортасы: оны жазбадағы осы қабырғаның ортасына белгілеңіз.") {
+                val q1 = draft.pts.getValue(s0.first); val q2 = draft.pts.getValue(s0.second)
+                draft.point("N_$name", (q1.first + q2.first) / 2, (q1.second + q2.second) / 2, true); draft.rename("N_$name", name)
+            }
+        }
+        if (exact) {
+            val sLat = n * (a + b) / 2 * m; val s1 = polygonArea(n, a); val s2 = polygonArea(n, b)
+            draft.derive(m, "m", "apothem", "h_a"); draft.derive(sLat, "S_lat", "S_bok"); draft.derive(sLat + s1 + s2, "S", "S_full", "S_total")
+            if (m > di) draft.derive(sqrt(m * m - di * di), "h", "H")
+            draft.derive(sqrt(m * m + (a - b) * (a - b) / 4), "l", "lateral_edge")
+        }
+        val c = draft.build("frustum_net", if (exact) "Net of a regular truncated $n-gonal pyramid $baseName$topName: sides ${pretty(a)} and ${pretty(b)}, apothem ${pretty(m)}"
+            else "Net of the truncated pyramid $baseName$topName — not to scale", !exact)
+        if (exact) return c
+        val note = when (lang) { "ru" -> "РАЗВЁРТКА БЕЗ МАСШТАБА: размеры не даны."; "kk" -> "МАСШТАБСЫЗ ЖАЗБА: өлшемдері берілмеген."; else -> "NET NOT TO SCALE: no dimensions given." }
+        return c.copy(notes = c.notes + note)
     }
 
     private fun cylinderNet(p: Params, lang: String): Construction {
