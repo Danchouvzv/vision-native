@@ -208,7 +208,11 @@ internal object FunctionGraph {
         }
         val keyIds = mutableListOf<String>()
         var counter = 0
-        fun mark(x: Double, text: String): String {
+        val markedX = mutableListOf<Double>()
+        // One label per point: the y-intercept and an interval end at x = 0 are the same point.
+        fun mark(x: Double, text: String): String? {
+            if (markedX.any { abs(it - x) < 1e-9 }) return null
+            markedX += x
             val id = "K${counter++}"; draft.point(id, sx(x), sy(f(x)), false); draft.label(id, text); keyIds.add(id); return id
         }
         val inWindow = { x: Double -> x > lo && x < hi && f(x).let { it.isFinite() && it in ylo..yhi } }

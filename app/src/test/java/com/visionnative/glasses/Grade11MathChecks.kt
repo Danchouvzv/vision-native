@@ -119,6 +119,68 @@ object Grade11MathChecks {
             check(d.questions.count{it.scene!=null}==9&&d.questions.sumOf{it.checks.size}>=12){d.questions.map{it.number to it.checks}.toString()}
             check(d.questions.any{it.language=="kk"})
         }
+        test("probnik: cylinder height comes from the axial-section diagonal"){
+            val c=build("cylinder","radius" to "10","axial_diagonal" to "25",lang="kk")
+            check(near(c.derived.getValue("h"),15.0)&&near(c.derived.getValue("d"),25.0))
+            check(runCatching{build("cylinder","radius" to "10","axial_diagonal" to "20")}.exceptionOrNull() is ConstructionError)
+        }
+        test("probnik: truncated pyramid net shows every face and the midpoint K of AC"){
+            val c=build("frustum_net","sides" to "3","vertices" to "ABC","midpoints" to "K:AC",lang="kk")
+            val pts=c.scene.objects.filterIsInstance<GeometryObject.Point>()
+            val labels=pts.mapNotNull{it.label}
+            check(labels.count{it=="A₁"}==2&&labels.count{it=="C₁"}==3&&labels.count{it=="B₁"}==2&&"K" in labels){labels.toString()}
+            val k=pts.first{it.label=="K"};val a=pts.first{it.label=="A"};val cc=pts.first{it.label=="C"}
+            check(near(k.x,(a.x+cc.x)/2)&&near(k.y,(a.y+cc.y)/2))
+            check(c.scene.approximate&&c.notes.any{it.contains("МАСШТАБСЫЗ")}&&c.derived.isEmpty())
+            val e=build("frustum_net","sides" to "4","base_side" to "6","top_side" to "2","apothem" to "5")
+            check(near(e.derived.getValue("S"),36.0+4.0+80.0)&&near(e.derived.getValue("h"),sqrt(21.0)))
+        }
+        test("probnik: K as a midpoint on solids and the schematic truncated pyramid"){
+            val f=build("regular_frustum","sides" to "3","base_side" to "6","top_side" to "3","height" to "4","midpoints" to "K:AC")
+            check(f.scene.objects.filterIsInstance<GeometryObject.Point>().any{it.label=="K"})
+            val s=GeometryRequests.resolve("regular_frustum",listOf("sides" to "3","vertices" to "ABC","top_vertices" to "A1B1C1","midpoints" to "K:AC"),"kk")
+            check(s.template=="truncated_pyramid"&&s.scene.approximate&&s.scene.objects.filterIsInstance<GeometryObject.Point>().any{it.label=="K"})
+            check(runCatching{build("regular_pyramid","sides" to "4","base_side" to "4","height" to "3","midpoints" to "K:AZ")}.exceptionOrNull() is ConstructionError)
+        }
+        test("probnik: diagonal section of a regular quadrilateral pyramid"){
+            val c=build("regular_pyramid","sides" to "4","base_side" to "10√2","height" to "20","diagonal_section" to "true",lang="kk")
+            check(near(c.derived.getValue("d"),20.0)&&near(c.derived.getValue("S_diag"),200.0)&&near(c.derived.getValue("l"),10*sqrt(5.0)))
+        }
+        test("probnik sample: all 10 tasks render and every local check agrees"){
+            val d=MathDemo.probe
+            check(d.questions.size==10&&d.questions.all{it.language=="kk"})
+            d.questions.forEach{q->(q.steps.map{it.latex}+q.finalLatex+q.essentialLatex).filter{it.isNotBlank()}.forEach{f->check(TexSafety.supported(f)){"unsupported: $f"}}}
+            val checks=d.questions.flatMap{it.checks}
+            check(checks.none{it.startsWith("⚠")}){checks.toString()}
+            check(checks.count{it.startsWith("LOCAL CHECK ✓")}>=6){checks.toString()}
+            check(d.questions.count{it.scene!=null}==6)
+        }
+        test("prompt: жазба is a net, f' graph is read by sign, new templates documented"){
+            val m=MathPrompts.mathematics
+            check(m.contains("жазба = развёртка")&&m.contains("graph of the derivative y = f'(x)")&&m.contains("frustum_net")&&m.contains("\"midpoints\":\"K:AC\"")&&m.contains("diagonal_section"))
+        }
+        test("calculus claims are recomputed: right ones pass, wrong ones are flagged, unreadable ones are skipped"){
+            fun r(kind:String,f:String,x:String,claim:String)=CalcCheck.run(listOf(CalcCheck.Claim(kind,f,x,claim))).single()
+            fun ok(s:String){check(s.startsWith("LOCAL CHECK ✓")){s}}
+            fun bad(s:String){check(s.startsWith("⚠")){s}}
+            ok(r("derivative_value","8/x^3+\\sqrt{x^5}+\\frac{1}{16}x-7","4","639/32")); bad(r("derivative_value","8/x^3+sqrt(x^5)+x/16-7","4","20"))
+            ok(r("derivative","x^3-3x","","3x^2-3")); bad(r("derivative","x^3-3x","","3x^2-3x"))
+            ok(r("second_derivative","(x-3)(x+2)^2","","6x+2")); bad(r("second_derivative","(x-3)(x+2)^2","","6x-2"))
+            ok(r("antiderivative","-7/(2sqrt(x))+x^(4/5)/10","","-7sqrt(x)+x^(9/5)/18+C")); bad(r("antiderivative","-7/(2sqrt(x))+x^(4/5)/10","","-7sqrt(x)+x^(9/5)/10"))
+            ok(r("antiderivative","3x^2-2x","","x^3-x^2+4")); ok(r("derivative","5x","","5"))
+            ok(r("maximum","(x-3)(x+2)^2","-2","0")); bad(r("minimum","(x-3)(x+2)^2","-2","0")); bad(r("maximum","(x-3)(x+2)^2","-2","5"))
+            ok(r("critical_point","x^3-3x","1","")); bad(r("critical_point","x^3-3x","2",""))
+            ok(r("greatest_value","x^3-3x","-2;3","18")); ok(r("least_value","x^3-3x","-2;3","-2")); bad(r("least_value","x^3-3x","-2;3","-18"))
+            ok(r("definite_integral","x^2","0;3","9")); bad(r("definite_integral","x^2","0;3","27"))
+            ok(r("function_value","(x-3)(x+2)^2","4/3","-500/27"))
+            check(CalcCheck.run(listOf(CalcCheck.Claim("derivative","???","","2x"),CalcCheck.Claim("derivative_value","x^2","","4"))).isEmpty())
+        }
+        test("calc_checks travel through the strict contract and appear with the answer"){
+            check(MathContract.schema().toString().contains("calc_checks"))
+            val probe=MathDemo.probe.questions
+            val calc=probe.flatMap{it.checks}.filter{it.startsWith("LOCAL CHECK ✓")}
+            check(calc.size>=16&&probe.flatMap{it.checks}.none{it.startsWith("⚠")}){probe.map{it.number to it.checks}.toString()}
+        }
         println("Grade 11 mathematics checks passed: $count")
     }
 }

@@ -32,8 +32,9 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
     private var physicsDemo=false
     private var algebraDemo=false
     private var term2Demo=false
-    val demoTitle get()=if(term2Demo)"MATH TEST SAMPLE — NOT AI" else if(algebraDemo)"ALGEBRA SAMPLE — NOT AI" else if(physicsDemo)"PHYSICS SAMPLE — NOT AI" else "LOCAL MATH DEMO — NOT AI"
-    private val localDemo get()=if(term2Demo)MathDemo.term2 else if(algebraDemo)MathDemo.algebra else if(physicsDemo)MathDemo.physics else if(solidDemo)MathDemo.stereometry else MathDemo.document
+    private var probeDemo=false
+    val demoTitle get()=if(probeDemo)"PROBNIK 2-TERM — NOT AI" else if(term2Demo)"MATH TEST SAMPLE — NOT AI" else if(algebraDemo)"ALGEBRA SAMPLE — NOT AI" else if(physicsDemo)"PHYSICS SAMPLE — NOT AI" else "LOCAL MATH DEMO — NOT AI"
+    private val localDemo get()=if(probeDemo)MathDemo.probe else if(term2Demo)MathDemo.term2 else if(algebraDemo)MathDemo.algebra else if(physicsDemo)MathDemo.physics else if(solidDemo)MathDemo.stereometry else MathDemo.document
     var lastUsage: ApiUsage? = null; private set
     private val receipts=MathReceiptStore(application.noBackupFilesDir)
     private var receivedMath:MathReceipt?=null
@@ -73,12 +74,13 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
     fun selectQuestion(index:Int){if(activeTurnId==null&&!mathDemo){selectedQuestion=index;rememberView()}}
     private fun invalidateConversation(){receivedMath=null;runCatching{receipts.clear()};pendingAnswer=null;analysisNotice="";conversation=null;activeTurnId=null;selectedQuestion=0;followCache.clear();runCatching{conversations.delete()}}
 
-    fun showTerm2Demo(){csDemo=false;term2Demo=true;algebraDemo=false;physicsDemo=false;solidDemo=false;mathDemo=true;move(Screen.MATH_RESULT,"MATH TEST SAMPLE — NOT AI")}
-    fun showAlgebraDemo(){csDemo=false;term2Demo=false;algebraDemo=true;physicsDemo=false;solidDemo=false;mathDemo=true;move(Screen.MATH_RESULT,"ALGEBRA SAMPLE — NOT AI")}
-    fun showPhysicsDemo(){csDemo=false;term2Demo=false;algebraDemo=false;physicsDemo=true;solidDemo=false;mathDemo=true;move(Screen.MATH_RESULT,"PHYSICS SAMPLE — NOT AI")}
-    fun showStereometryDemo(){term2Demo=false;algebraDemo=false;physicsDemo=false;solidDemo=true;mathDemo=true;move(Screen.MATH_RESULT,"OFFLINE STEREOMETRY CHECK — NOT AI")}
+    fun showProbeDemo(){csDemo=false;probeDemo=true;term2Demo=false;algebraDemo=false;physicsDemo=false;solidDemo=false;mathDemo=true;move(Screen.MATH_RESULT,"PROBNIK 2-TERM — NOT AI")}
+    fun showTerm2Demo(){probeDemo=false;csDemo=false;term2Demo=true;algebraDemo=false;physicsDemo=false;solidDemo=false;mathDemo=true;move(Screen.MATH_RESULT,"MATH TEST SAMPLE — NOT AI")}
+    fun showAlgebraDemo(){probeDemo=false;csDemo=false;term2Demo=false;algebraDemo=true;physicsDemo=false;solidDemo=false;mathDemo=true;move(Screen.MATH_RESULT,"ALGEBRA SAMPLE — NOT AI")}
+    fun showPhysicsDemo(){probeDemo=false;csDemo=false;term2Demo=false;algebraDemo=false;physicsDemo=true;solidDemo=false;mathDemo=true;move(Screen.MATH_RESULT,"PHYSICS SAMPLE — NOT AI")}
+    fun showStereometryDemo(){probeDemo=false;term2Demo=false;algebraDemo=false;physicsDemo=false;solidDemo=true;mathDemo=true;move(Screen.MATH_RESULT,"OFFLINE STEREOMETRY CHECK — NOT AI")}
     fun showCsDemo(){csDemo=true;mathDemo=false;move(Screen.RESULT,"COMPUTER SCIENCE SAMPLE — NOT AI")}
-    fun showMathDemo() { csDemo=false;term2Demo=false;algebraDemo=false;physicsDemo=false;solidDemo=false;mathDemo=true;move(Screen.MATH_RESULT,"LOCAL DEMO — NOT AI OUTPUT") }
+    fun showMathDemo() {probeDemo=false; csDemo=false;term2Demo=false;algebraDemo=false;physicsDemo=false;solidDemo=false;mathDemo=true;move(Screen.MATH_RESULT,"LOCAL DEMO — NOT AI OUTPUT") }
     fun setSubject(value:LearningSubject) { aiSettings.subject=value;message("SUBJECT: ${value.title}\nModel: ${aiSettings.currentModel}") }
     fun showSavedResult() { move(if(displayedMath!=null)Screen.MATH_RESULT else Screen.RESULT) }
     private val openAiProbe = OpenAiConnectivityProbe(application)

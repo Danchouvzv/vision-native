@@ -116,7 +116,7 @@ object MathContract {
         at("subject"){if(str(root["subject"])!="mathematics")fail("SUBJECT")}
         val questions=at("questions"){array(root["questions"],24)}.mapIndexed { index,element -> at("questions[$index]") {
             // "construction" is optional when reading: answers saved before it existed must still open.
-            val q=obj(element,if(element.isJsonObject&&element.asJsonObject.has("construction"))questionKeys+"construction" else questionKeys)
+            val q=obj(element,questionKeys+listOf("construction","calc_checks").filter{element.isJsonObject&&element.asJsonObject.has(it)})
             fun text(key:String,max:Int=4000)=at(key){str(q[key],max)}
             val warnings=at("warnings"){strings(q["warnings"],16,300)}.toMutableList()
             val number=text("question_number",40);val language=text("language",8);val topic=text("topic",60)
@@ -165,7 +165,9 @@ object MathContract {
             if(readability=="readable"&&finalLatex.isBlank())warnings.add("No formatted final formula supplied; showing the received text.")
             if(readability!="readable"&&warnings.isEmpty())warnings.add("The model marked this question $readability. Check the original photo before using the answer.")
             // Optional extras: their failure never costs the answer.
-            val checks=runCatching{built?.let{AnswerCheck.compare(it.derived,finalText)}.orEmpty()}.getOrDefault(emptyList())
+            val claims=runCatching{q["calc_checks"]?.takeIf{it.isJsonArray}?.asJsonArray?.take(8)?.mapNotNull{e->e.takeIf{it.isJsonObject}?.asJsonObject?.let{o->
+                runCatching{CalcCheck.Claim(str(o["kind"]!!,40),str(o["f"]!!,240),str(o["x"]!!,60),str(o["claim"]!!,240))}.getOrNull()}}.orEmpty()}.getOrDefault(emptyList())
+            val checks=runCatching{built?.let{AnswerCheck.compare(it.derived,finalText)}.orEmpty()}.getOrDefault(emptyList())+runCatching{CalcCheck.run(claims)}.getOrDefault(emptyList())
             val drawSteps=runCatching{built?.steps ?: scene?.let{DrawSteps.auto(it,language)}.orEmpty()}.getOrDefault(emptyList())
             MathQuestion(number,language,topic,text("problem_statement",5000),at("givens"){strings(q["givens"],32,300)},text("find",500),steps,finalLatex,finalText,formula("essential_formula_latex",q["essential_formula_latex"]),scene,warnings.distinct().take(24),readability,drawSteps,checks,built?.template)
         }}
@@ -226,7 +228,9 @@ object MathContract {
             val finalText=sv(q,"final_answer_text",2000).ifBlank{if(finalLatex.isNotBlank())TexSafety.readable(finalLatex) else ""}
             if(finalText.isBlank()&&steps.isEmpty()&&scene==null)return@runCatching null
             if((listOf(finalLatex)+steps.map{it.latex}).any{it.isNotBlank()&&!TexSafety.supported(it)})warnings.add("Unsupported formula: use readable text view.")
-            val checks=runCatching{built?.let{AnswerCheck.compare(it.derived,finalText)}.orEmpty()}.getOrDefault(emptyList())
+            val claims=q.get("calc_checks")?.takeIf{it.isJsonArray}?.asJsonArray?.take(8)?.mapNotNull{e->e.takeIf{it.isJsonObject}?.asJsonObject?.let{o->
+                CalcCheck.Claim(sv(o,"kind",40),sv(o,"f",240),sv(o,"x",60),sv(o,"claim",240))}}.orEmpty()
+            val checks=runCatching{built?.let{AnswerCheck.compare(it.derived,finalText)}.orEmpty()}.getOrDefault(emptyList())+runCatching{CalcCheck.run(claims)}.getOrDefault(emptyList())
             val drawSteps=runCatching{built?.steps ?: scene?.let{DrawSteps.auto(it,language)}.orEmpty()}.getOrDefault(emptyList())
             MathQuestion(sv(q,"question_number",40).ifBlank{"${index+1}"},language,sv(q,"topic",60),sv(q,"problem_statement",5000),list(q,"givens",32,300),sv(q,"find",500),
                 steps,finalLatex,finalText.ifBlank{"(no final answer received)"},tex(q,"essential_formula_latex"),scene,warnings.distinct().take(24),
@@ -280,7 +284,8 @@ object MathContract {
         val question=objectSchema("question_number" to stringSchema(40),"language" to enumeration("kk","ru","en","other"),"topic" to stringSchema(60),"problem_statement" to stringSchema(5000),
             "givens" to listSchema(stringSchema(300),32),"find" to stringSchema(500),"steps" to listSchema(step,24),"final_answer_latex" to stringSchema(4000),"final_answer_text" to stringSchema(2000),
             "essential_formula_latex" to stringSchema(4000),"diagram" to nullableSchema(GeometryCodec.schema()),
-            "construction" to nullableSchema(objectSchema("template" to enumeration(*(GeometryConstructions.templates+GeometryRequests.schematicOnly).toTypedArray()),"parameters" to listSchema(objectSchema("name" to stringSchema(40),"value" to stringSchema(60)),24))),"warnings" to listSchema(stringSchema(300),16),"readability" to enumeration("readable","partial","unreadable"))
+            "construction" to nullableSchema(objectSchema("template" to enumeration(*(GeometryConstructions.templates+GeometryRequests.schematicOnly).toTypedArray()),"parameters" to listSchema(objectSchema("name" to stringSchema(40),"value" to stringSchema(60)),24))),
+            "calc_checks" to listSchema(objectSchema("kind" to enumeration(*CalcCheck.kinds.toTypedArray()),"f" to stringSchema(240),"x" to stringSchema(60),"claim" to stringSchema(240)),8),"warnings" to listSchema(stringSchema(300),16),"readability" to enumeration("readable","partial","unreadable"))
         return objectSchema("schema_version" to JsonObject().apply { addProperty("type","integer");add("enum",JsonArray().apply { add(1) }) },"subject" to enumeration("mathematics"),"questions" to listSchema(question,24,1))
     }
     fun format()=JsonObject().apply { addProperty("type","json_schema");addProperty("name","vision_native_mathematics_v1");addProperty("strict",true);add("schema",schema()) }

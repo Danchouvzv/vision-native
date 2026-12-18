@@ -164,7 +164,7 @@ class GeometryDiagramView(context: Context) : View(context) {
         fun bisector(angle: GeometryObject.Angle)=directions.bisector(angle)
         val leader=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=dimmed;style=Paint.Style.STROKE;strokeWidth=1.2f*dp }
         fun draw(anchor: PointF,direction: Pair<Double,Double>,gap: Double,value: String,dx: Double=0.0,dy: Double=0.0,along: List<PointF> = emptyList(),own: DoubleArray?=null) {
-            val shown=TextUtils.ellipsize(value,text,(width*.42f).coerceAtLeast(20f),TextUtils.TruncateAt.END).toString()
+            val shown=TextUtils.ellipsize(value,text,(width*.62f).coerceAtLeast(20f),TextUtils.TruncateAt.END).toString()
             // Explicit offsets are scene units; cap them so zooming a small figure cannot fling a label away.
             val limit=40.0*dp
             val ox=(dx*transform.scale).coerceIn(-limit,limit);val oy=(dy*transform.scale).coerceIn(-limit,limit)

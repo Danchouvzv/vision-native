@@ -176,6 +176,22 @@ internal class Draft(val projection: String, val lang: String) {
     }
 }
 
+/** "midpoints": "K:AC" or "K=AC, M:BB1": named midpoints of segments between points of a 3D solid (one drawing step each). */
+internal fun markMidpoints(p: Params, draft: Draft, space: Space) {
+    val raw = p.text("midpoints") ?: return
+    raw.split(',', ';').map { it.trim() }.filter { it.isNotEmpty() }.take(4).forEach { item ->
+        val parts = item.split(':', '=').map { it.trim() }
+        val ends = if (parts.size == 2) Regex("[A-Za-z][0-9]*").findAll(parts[1]).map { it.value }.toList() else emptyList()
+        if (parts.size != 2 || ends.size != 2 || !parts[0].matches(Regex("[A-Za-z][A-Za-z0-9]{0,5}"))) throw ConstructionError("MIDPOINTS")
+        val name = parts[0]; val a = space.p[ends[0]] ?: throw ConstructionError("MIDPOINTS"); val b = space.p[ends[1]] ?: throw ConstructionError("MIDPOINTS")
+        if (space.p.containsKey(name)) throw ConstructionError("MIDPOINTS")
+        val seg = ends[0] + pointLabel(ends[1]).let { it }
+        draft.step("Mark $name, the midpoint of $seg: ${ends[0]}$name = $name${pointLabel(ends[1])}.", "Отметьте $name — середину $seg: ${ends[0]}$name = $name${pointLabel(ends[1])}.", "$seg ортасы — $name нүктесін белгілеңіз: ${ends[0]}$name = $name${pointLabel(ends[1])}.") {
+            space.put(draft, name, (a + b) * 0.5)
+        }
+    }
+}
+
 /** Orthographic view with world z up; horizontal circles project to axis-aligned ellipses. */
 internal class Space(view: P3) {
     val view = view.norm()
@@ -563,6 +579,7 @@ object GeometryConstructions {
             else -> { val a = space.p.getValue(base[0]); (space.p.getValue(base[1]) - a).cross(space.p.getValue(base[3]) - a).len() } }
         draft.derive(area, "S_base"); draft.derive(area * h, "V")
         markFind(draft, p)
+        markMidpoints(p, draft, space)
         return draft.build(kind, "${kind.replace('_', ' ')} $baseName$topName — orthographic schematic; right angles checked in 3D", true)
     }
 
@@ -630,6 +647,16 @@ object GeometryConstructions {
                 draft.seg(s, m, space.kind(s, m)); draft.seg(o, m, space.kind(o, m)); draft.right(m, s, base[1])
             }
         }
+        if (n == 4 && (p.flag("diagonal_section") || p.has("diagonal_section_area"))) {
+            val c = base[2]; val d = a * sqrt(2.0)
+            draft.step("Diagonal section $s${base[0]}$c: the diagonal ${base[0]}$c = a√2 = ${ExactValue.pretty(d)} passes through $o, so $s$o is the height of triangle $s${base[0]}$c.",
+                "Диагональное сечение $s${base[0]}$c: диагональ ${base[0]}$c = a√2 = ${ExactValue.pretty(d)} проходит через $o, поэтому $s$o — высота треугольника $s${base[0]}$c.",
+                "$s${base[0]}$c диагональдық қимасы: ${base[0]}$c = a√2 = ${ExactValue.pretty(d)} диагоналі $o арқылы өтеді, сондықтан $s$o — $s${base[0]}$c үшбұрышының биіктігі.") {
+                draft.seg(base[0], c, "highlighted_edge"); draft.seg(s, base[0], "highlighted_edge"); draft.seg(s, c, "highlighted_edge")
+            }
+            draft.derive(d, "d", "${base[0]}$c", "$c${base[0]}"); draft.derive(d * h / 2, "S_diag", "S_section", "S_sec")
+        }
+        markMidpoints(p, draft, space)
         draft.derive(big, "R", "$o${base[0]}", "${base[0]}$o"); draft.derive(small, "r"); draft.derive(h, "h", "$s$o", "$o$s", "H")
         base.forEach { v -> draft.derive(lateral, "$s$v", "$v$s") }; draft.derive(lateral, "l", "lateral_edge"); draft.derive(apothem, "apothem")
         val baseArea = n * a * small / 2; draft.derive(baseArea, "S_base"); draft.derive(baseArea * h / 3, "V"); draft.derive(n * a * apothem / 2, "S_lat")
@@ -644,8 +671,12 @@ object GeometryConstructions {
     }
 
     private fun cylinder(p: Params, lang: String): Construction {
-        val r = p.pos("radius", "r"); val h = p.pos("height", "h")
+        val r = p.pos("radius", "r")
         val o = p.name("center", "O"); val o1 = p.name("top_center", "${o}1"); val (a, b) = p.names(2, "AB")
+        // Height given, or from the diagonal of the axial section: h = √(d² − (2r)²).
+        val h = p.opt("height", "h")?.also { if (it <= 0) throw ConstructionError("NOT_POSITIVE:height") }
+            ?: p.opt("axial_diagonal", "diagonal", "$a${b}1")?.let { d -> if (d <= 2 * r) throw ConstructionError("IMPOSSIBLE_CYLINDER"); sqrt(d * d - 4 * r * r) }
+            ?: throw ConstructionError("MISSING:height")
         val a1 = a + "1"; val b1 = b + "1"
         val draft = Draft("oblique", lang); val space = Space(roundView)
         p.opt("axial_diagonal", "diagonal", "$a$b1")?.let { d -> if (abs(sqrt(4 * r * r + h * h) - d) > 1e-6 * d) throw ConstructionError("INCONSISTENT:diagonal") }

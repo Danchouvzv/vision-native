@@ -2,7 +2,7 @@ package com.visionnative.glasses.geometry
 
 /** Topology only, never a measurement or a solution. No example dimensions or inferred vertex labels. */
 object SolidSchematics {
-    val supported=setOf("cube","rectangular_prism","right_triangular_prism","rhombus_prism","regular_pyramid","cylinder","cone","sphere","prism","triangular_prism","pyramid","conical_frustum")
+    val supported=setOf("cube","rectangular_prism","right_triangular_prism","rhombus_prism","regular_pyramid","cylinder","cone","sphere","prism","triangular_prism","pyramid","conical_frustum","truncated_pyramid")
     fun build(template:String,parameters:List<Pair<String,String>>,language:String):Construction {
         if(template !in supported)throw ConstructionError("UNSUPPORTED_SCHEMATIC")
         if(parameters.map{it.first}.distinct().size!=parameters.size)throw ConstructionError("DUPLICATE_PARAMETER")
@@ -43,6 +43,15 @@ object SolidSchematics {
                 xy.forEachIndexed{i,(x,y)->point("B$i",x,y,labels[i])}
                 repeat(n){i->edge("base$i","B$i","B${(i+1)%n}",if(n==3)i==2 else i>=2);edge("side$i","tip","B$i",i==n-1)}
             }
+            "truncated_pyramid"->{
+                // Lower base as in the pyramid schematic, upper base cut at 55 % of the way to the (undrawn) apex.
+                val n=params["sides"]?.let{ExactValue.parse(it)?.takeIf{n->n==3.0||n==4.0}?.toInt()} ?: throw ConstructionError("MISSING:sides")
+                val base=names("vertices",n);val top=names("top_vertices",n)
+                val xy=if(n==3)listOf(15.0 to 85.0,85.0 to 85.0,55.0 to 60.0) else listOf(12.0 to 85.0,68.0 to 85.0,88.0 to 63.0,32.0 to 63.0)
+                val back=if(n==3)2 else 3
+                xy.forEachIndexed{i,(x,y)->point("B$i",x,y,base[i]);point("T$i",x+(50.0-x)*0.55,y+(12.0-y)*0.55,top[i])}
+                repeat(n){i->val j=(i+1)%n;edge("base$i","B$i","B$j",i==back||j==back);edge("top$i","T$i","T$j");edge("side$i","B$i","T$i",i==back)}
+            }
             "cylinder"->{
                 point("top",50.0,22.0);point("bottom",50.0,78.0)
                 point("TL",18.0,22.0);point("TR",82.0,22.0);point("BL",18.0,78.0);point("BR",82.0,78.0)
@@ -71,6 +80,15 @@ object SolidSchematics {
                 objects.add(GeometryObject.Arc("hiddenEquator","center",35.0,10.0,180.0,180.0,true))
             }
         }
+        // "midpoints": "K:AC" — a named midpoint between two labelled vertices (topology only, no measurement).
+        params["midpoints"]?.takeIf{it.isNotBlank()}?.split(',',';')?.map{it.trim()}?.filter{it.isNotEmpty()}?.take(4)?.forEach{item->
+            val parts=item.split(':','=').map{it.trim()}
+            val ends=if(parts.size==2)Regex("[A-Za-z][0-9]*").findAll(parts[1]).map{it.value}.toList() else emptyList()
+            if(parts.size!=2||ends.size!=2||!parts[0].matches(Regex("[A-Za-z][A-Za-z0-9]{0,5}"))||aliases.containsKey(parts[0]))throw ConstructionError("MIDPOINTS")
+            val pts=objects.filterIsInstance<GeometryObject.Point>()
+            val a=pts.firstOrNull{it.label==ends[0]} ?: throw ConstructionError("MIDPOINTS");val b=pts.firstOrNull{it.label==ends[1]} ?: throw ConstructionError("MIDPOINTS")
+            point("mid_${parts[0]}",(a.x+b.x)/2,(a.y+b.y)/2,parts[0])
+        }
         val note=when(language){"ru"->"СХЕМА БЕЗ МАСШТАБА: размеров недостаточно. Длины и углы по рисунку не определяются."
             "kk"->"МАСШТАБСЫЗ СЫЗБА: өлшемдер жеткіліксіз. Сызбадан ұзындық пен бұрышты анықтамаңыз."
             else->"NOT TO SCALE: dimensions incomplete. Do not measure lengths or angles from this schematic."}
@@ -86,12 +104,12 @@ object SolidSchematics {
 
 object GeometryRequests {
     /** Missing dimensions may yield topology, but inconsistent givens must never become a plausible-looking solid. */
-    val schematicOnly=setOf("prism","triangular_prism","pyramid","conical_frustum")
+    val schematicOnly=setOf("prism","triangular_prism","pyramid","conical_frustum","truncated_pyramid")
     fun resolve(template:String,parameters:List<Pair<String,String>>,language:String):Construction {
         if(template in schematicOnly)return SolidSchematics.build(template,parameters,language)
         return try{GeometryConstructions.build(template,parameters,language)}catch(e:ConstructionError){
             // A known solid with missing dimensions still gets its topology (never invented measurements).
-            val fallback=mapOf("cone_frustum" to "conical_frustum","regular_prism" to "prism")[template] ?: template
+            val fallback=mapOf("cone_frustum" to "conical_frustum","regular_prism" to "prism","regular_frustum" to "truncated_pyramid")[template] ?: template
             if(!e.reason.startsWith("MISSING:")||fallback !in SolidSchematics.supported)throw e
             SolidSchematics.build(fallback,parameters,language)
         }
